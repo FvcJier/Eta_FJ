@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonObject
 import org.json.JSONArray
 import org.json.JSONObject
 import io.github.mangi.eta.agent.model.provider.AgentModelClient
+import io.github.mangi.eta.agent.model.provider.MODEL_SPEED_TEST_OUTPUT_LIMIT
 import io.github.mangi.eta.agent.model.provider.ProviderRequestPurpose
 import io.github.mangi.eta.agent.model.provider.RequestBodyMerge
 import io.github.mangi.eta.agent.model.provider.providerMessageText
@@ -100,6 +101,9 @@ internal object VertexGenerateContentRequest {
             thinking.put("thinkingLevel", effort.wireValue.uppercase())
         }
         generation.put("thinkingConfig", thinking)
+        if (purpose == ProviderRequestPurpose.MODEL_SPEED_TEST) {
+            generation.put("maxOutputTokens", MODEL_SPEED_TEST_OUTPUT_LIMIT)
+        }
         body.put("generationConfig", generation)
         return body
     }

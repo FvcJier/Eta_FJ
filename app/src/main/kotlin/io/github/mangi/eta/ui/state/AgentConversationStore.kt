@@ -333,7 +333,7 @@ internal object AgentConversationStore {
         context: Context,
         query: String,
         matchingNoticeCodes: List<SystemNoticeCode> = emptyList(),
-    ): Set<String> = ConversationSearchRepository.search(context, query, matchingNoticeCodes.map { it.wireValue })
+    ): Set<String> = ConversationSearchRepository.search(context, query, matchingNoticeCodes.associate { it.wireValue to query }).keys
 
     fun unloadConversation(state: AgentChatHomeUiState): AgentChatHomeUiState = state.copy(
         messages = listOfNotNull(state.messages.lastOrNull()?.let { message -> when (message) {

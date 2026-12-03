@@ -13,6 +13,8 @@ import io.github.mangi.eta.agent.model.provider.AgentModelExecutionException
 import io.github.mangi.eta.agent.model.provider.AgentModelFailure
 import io.github.mangi.eta.agent.model.provider.AgentHttpClient
 import io.github.mangi.eta.agent.imagegen.ImageGenToolCatalog
+import io.github.mangi.eta.agent.imagegen.GeneratedImageActivityPayload
+import io.github.mangi.eta.agent.imagegen.ImageGenAction
 import io.github.mangi.eta.agent.imagegen.ImageGenToolExecutor
 import io.github.mangi.eta.agent.memory.AgentMemoryContext
 import io.github.mangi.eta.agent.memory.AgentMemoryContextBuilder
@@ -208,6 +210,7 @@ internal class AgentRuntimeRunExecutor(
                 context = appContext,
                 logger = AndroidAgentLogger,
                 browserRunId = request.runId,
+                imageSearchRequest = request.prompt,
                 browserSession = BrowserSessionRegistry.get(browserKey),
                 guiControl = guiRun,
                 imageBudgetProvider = {
@@ -387,7 +390,7 @@ internal class AgentRuntimeRunExecutor(
                                 .toString(),
                         )
                     } else {
-                        imageGenToolExecutor.execute(call)
+                        imageGenToolExecutor.execute(call, request.imageGenAction)
                     }
                 } else if (call.name in ScheduledTaskToolCatalog.manageNames) {
                     scheduledToolExecutor.executeManage(call)
@@ -440,7 +443,15 @@ internal class AgentRuntimeRunExecutor(
                     }
                 }
             }
-            val completedResponse = AgentModelClient.complete(
+            val completedResponse = if (request.operation == AgentRuntimeWire.OP_IMAGE_GEN) {
+                val action = requireNotNull(request.imageGenAction)
+                executeImageAction(request.runId, action, imageGenToolExecutor) { event ->
+                    acceptEvent(session, event, archivedEvents, entrySurfaceGuard, checkpointRecorder)
+                }.also { direct ->
+                    AgentRunCheckpointStore.saveTranscript(appContext, request.runId, direct.transcript)
+                    session.updateTranscript(direct.transcript)
+                }
+            } else AgentModelClient.complete(
                 config = request.config,
                 sessionId = request.effectiveModelSessionId,
                 operationId = request.runId,
@@ -627,6 +638,36 @@ internal class AgentRuntimeRunExecutor(
     private fun snapshotArchivedEvents(archivedEvents: MutableList<AgentEvent>?): List<AgentEvent> {
         if (archivedEvents == null) return emptyList()
         return synchronized(archivedEvents) { archivedEvents.toList() }
+    }
+
+    private fun executeImageAction(
+        runId: String,
+        action: ImageGenAction,
+        executor: ImageGenToolExecutor,
+        onEvent: (AgentEvent) -> Unit,
+    ): AgentModelClient.ModelResponse.Text {
+        val call = AgentModelClient.ToolCall("image-$runId", ImageGenToolCatalog.TOOL_NAME, action.toolArguments())
+        val started = GeneratedImageActivityPayload.initialFromArguments(call.argumentsJson)
+        onEvent(AgentEvent.ToolStarted(1, call.id, call.name, "", started?.encode()))
+        val result = if (Prefs.isToolEnabled(call.name)) {
+            executor.execute(call, action)
+        } else {
+            val message = "生图工具已关闭"
+            AgentModelClient.ToolResult(
+                JSONObject().put("ok", false).put("message", message).toString(),
+                command = started?.copy(errorMessage = message, repeatAction = action)?.encode(),
+            )
+        }
+        val summary = AgentModelClient.summarizeToolResult(call.name, result)
+        val succeeded = JSONObject(result.content).optBoolean("ok")
+        onEvent(AgentEvent.ToolFinished(1, call.id, call.name, summary, 0, 0, succeeded, result.command))
+        val transcript = AgentConversationCodec.transcript(
+            JSONArray()
+                .put(AgentConversationCodec.assistantHistoryMessage(JSONObject(), listOf(call)))
+                .put(AgentConversationCodec.toolResultMessage(call, result)),
+            startIndex = 0,
+        )
+        return AgentModelClient.ModelResponse.Text(content = "", transcript = transcript)
     }
 
     companion object {

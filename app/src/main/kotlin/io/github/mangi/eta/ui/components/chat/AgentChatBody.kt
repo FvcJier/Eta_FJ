@@ -95,6 +95,7 @@ import io.github.mangi.eta.ui.model.PendingImageUi
 import io.github.mangi.eta.ui.model.QueuedMessageUi
 import io.github.mangi.eta.ui.model.ThinkingMessageUi
 import io.github.mangi.eta.ui.model.ToolActivityMessageUi
+import io.github.mangi.eta.agent.web.ImageSearch
 import io.github.mangi.eta.ui.model.ToolSummaryMessageUi
 import io.github.mangi.eta.ui.model.UserMessageUi
 import io.github.mangi.eta.ui.model.branchMessageOutline
@@ -166,6 +167,8 @@ internal fun AgentChatBody(
     onRemoveQueuedMessage: (String) -> Unit = {},
     onStop: () -> Unit,
     onAttachImage: (String) -> Unit,
+    onGeneratedImageAction: (String) -> Unit = {},
+    onMoveImage: (String, String) -> Unit,
     onRemoveImage: (String) -> Unit,
     onAttachFiles: (List<String>) -> Unit,
     onAttachFolder: (String) -> Unit,
@@ -180,6 +183,8 @@ internal fun AgentChatBody(
     onSuggestionClick: (String) -> Unit,
     onRunTraceClick: () -> Unit,
     onOpenBrowser: () -> Unit,
+    searchMessageId: String? = null,
+    onSearchJumpFinished: () -> Unit = {},
     hasEarlierMessages: Boolean = false,
     messageStartIndex: Int = 0,
     historyLoadState: ConversationHistoryLoadState = ConversationHistoryLoadState.Idle,
@@ -293,6 +298,7 @@ internal fun AgentChatBody(
             onModelSelected = onModelSelected,
             onStop = onStop,
             onAttachImage = onAttachImage,
+            onMoveImage = onMoveImage,
             onRemoveImage = onRemoveImage,
             onAttachFiles = onAttachFiles,
             onAttachFolder = onAttachFolder,
@@ -300,6 +306,7 @@ internal fun AgentChatBody(
             onRemoveFileReference = onRemoveFileReference,
             onEditMessage = onEditMessage,
             onCancelMessageEdit = onCancelMessageEdit,
+            onGeneratedImageAction = onGeneratedImageAction,
             onDeleteMessage = onDeleteMessage,
             onRegenerateMessage = onRegenerateMessage,
             onBranchMessage = onBranchMessage,
@@ -308,6 +315,8 @@ internal fun AgentChatBody(
             onRunTraceClick = onRunTraceClick,
             onOpenBrowser = onOpenBrowser,
             currentBrowserMessageId = currentBrowserMessageId,
+            searchMessageId = searchMessageId,
+            onSearchJumpFinished = onSearchJumpFinished,
             hasEarlierMessages = hasEarlierMessages,
             messageStartIndex = messageStartIndex,
             historyLoadState = historyLoadState,
@@ -354,6 +363,7 @@ private fun AgentChatScaffold(
     onModelSelected: (String) -> Unit,
     onStop: () -> Unit,
     onAttachImage: (String) -> Unit,
+    onMoveImage: (String, String) -> Unit,
     onRemoveImage: (String) -> Unit,
     onAttachFiles: (List<String>) -> Unit,
     onAttachFolder: (String) -> Unit,
@@ -361,6 +371,7 @@ private fun AgentChatScaffold(
     onRemoveFileReference: (String) -> Unit,
     onEditMessage: (String) -> Unit,
     onCancelMessageEdit: () -> Unit,
+    onGeneratedImageAction: (String) -> Unit,
     onDeleteMessage: (String) -> Unit,
     onRegenerateMessage: (String) -> Unit,
     onBranchMessage: (String) -> Unit,
@@ -369,6 +380,8 @@ private fun AgentChatScaffold(
     onRunTraceClick: () -> Unit,
     onOpenBrowser: () -> Unit,
     currentBrowserMessageId: String?,
+    searchMessageId: String? = null,
+    onSearchJumpFinished: () -> Unit = {},
     hasEarlierMessages: Boolean,
     messageStartIndex: Int,
     historyLoadState: ConversationHistoryLoadState,
@@ -415,6 +428,7 @@ private fun AgentChatScaffold(
                 canCompactContext = canCompactContext,
                 onStop = onStop,
                 onAttachImage = onAttachImage,
+                onMoveImage = onMoveImage,
                 onRemoveImage = onRemoveImage,
                 onAttachFiles = onAttachFiles,
                 onAttachFolder = onAttachFolder,
@@ -455,10 +469,12 @@ private fun AgentChatScaffold(
                     onRegenerateMessage = onRegenerateMessage,
                     onBranchMessage = onBranchMessage,
                     onSelectReplyCandidate = onSelectReplyCandidate,
-                    onEditGeneratedImage = onAttachImage,
+                    onGeneratedImageAction = if (!isStreaming && messageEdit == null) onGeneratedImageAction else null,
                     messageActionsEnabled = !isStreaming && !isCompacting && messageEdit == null,
                     editTargetMessageId = messageEdit?.targetMessageId,
                     currentBrowserMessageId = currentBrowserMessageId,
+                    searchMessageId = searchMessageId,
+                    onSearchJumpFinished = onSearchJumpFinished,
                     hasEarlierMessages = hasEarlierMessages,
                     messageStartIndex = messageStartIndex,
                     historyLoadState = historyLoadState,
@@ -490,10 +506,12 @@ internal fun AgentConversationMessages(
     onRegenerateMessage: (String) -> Unit = {},
     onBranchMessage: (String) -> Unit = {},
     onSelectReplyCandidate: (String, Int) -> Unit = { _, _ -> },
-    onEditGeneratedImage: ((String) -> Unit)? = null,
+    onGeneratedImageAction: ((String) -> Unit)? = null,
     messageActionsEnabled: Boolean = false,
     editTargetMessageId: String? = null,
     currentBrowserMessageId: String? = null,
+    searchMessageId: String? = null,
+    onSearchJumpFinished: () -> Unit = {},
     hasEarlierMessages: Boolean = false,
     messageStartIndex: Int = 0,
     historyLoadState: ConversationHistoryLoadState = ConversationHistoryLoadState.Idle,
@@ -550,6 +568,34 @@ internal fun AgentConversationMessages(
     val isListMeasured by remember(scrollState) {
         derivedStateOf {
             scrollState.layoutInfo.let { it.totalItemsCount > 0 && it.viewportEndOffset > it.viewportStartOffset }
+        }
+    }
+    var highlightedEntry by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(searchMessageId, timelineEntries, historyLoadState, isListMeasured, isStreaming) {
+        val target = searchMessageId ?: return@LaunchedEffect
+        if (!isListMeasured) return@LaunchedEffect
+        val index = timelineEntries.indexOfFirst { entry ->
+            when (entry) {
+                is AgentTimelineEntry.Message -> entry.message.id == target
+                is AgentTimelineEntry.WorkProcess -> entry.messages.any { it.id == target }
+                is AgentTimelineEntry.ImageGallery -> entry.searches.any { it.id == target }
+            }
+        }
+        onBottomAnchorChanged(false)
+        if (index >= 0) {
+            highlightedEntry = timelineEntries[index].key
+            scrollState.scrollToItem(index + earlierMessagesItemCount)
+            onSearchJumpFinished()
+        } else if (hasEarlierMessages && !isStreaming && historyLoadState == ConversationHistoryLoadState.Idle) {
+            onLoadEarlierMessages()
+        } else if (!hasEarlierMessages) {
+            onSearchJumpFinished()
+        }
+    }
+    LaunchedEffect(highlightedEntry) {
+        if (highlightedEntry != null) {
+            delay(1600)
+            highlightedEntry = null
         }
     }
     val densityScale = LocalDensity.current.density
@@ -629,7 +675,7 @@ internal fun AgentConversationMessages(
         hasEarlier = hasEarlierMessages,
         loadState = historyLoadState,
         enabled = !isStreaming && editTargetMessageId == null,
-        canReleasePages = !isTailRendering && !isBottomSettling,
+        canReleasePages = searchMessageId == null && !isTailRendering && !isBottomSettling,
         keepBottomAnchored = keepBottomAnchored,
         onBottomAnchorChanged = onBottomAnchorChanged,
         onLoadEarlier = onLoadEarlierMessages,
@@ -809,6 +855,9 @@ internal fun AgentConversationMessages(
                         // 状态中裁掉的旧消息继续绘制，并与同位置的新流式消息短暂重叠。
                         fadeOutSpec = null,
                     )
+                    val resultModifier = if (entry.key == highlightedEntry) itemModifier.background(
+                        MiuixTheme.colorScheme.primary.copy(alpha = 0.14f),
+                    ) else itemModifier
                     when (entry) {
                         is AgentTimelineEntry.Message -> {
                             val message = entry.message
@@ -837,21 +886,28 @@ internal fun AgentConversationMessages(
                                 onDeleteMessage = onDeleteMessage,
                                 onRegenerateMessage = onRegenerateMessage,
                                 onSelectReplyCandidate = onSelectReplyCandidate,
-                                onEditGeneratedImage = if (!assistantOverlay) onEditGeneratedImage else null,
-                                modifier = itemModifier,
+                                onGeneratedImageAction = if (!assistantOverlay && !isStreaming && editTargetMessageId == null) {
+                                    onGeneratedImageAction
+                                } else null,
+                                modifier = resultModifier,
                             )
+                        }
+
+                        is AgentTimelineEntry.ImageGallery -> {
+                            ImageSearchCard(entry.key, entry.searches, resultModifier)
                         }
 
                         is AgentTimelineEntry.WorkProcess -> {
                             AgentWorkProcess(
                                 id = entry.key,
                                 active = entry.key == activeWorkProcessKey,
+                                revealSearchHit = highlightedEntry == entry.key,
                                 messages = entry.messages,
                                 assistantOverlay = assistantOverlay,
                                 onOpenBrowser = onOpenBrowser,
                                 currentBrowserMessageId = currentBrowserMessageId,
                                 retainedStreamingStates = streamingMarkdownStates,
-                                modifier = itemModifier,
+                                modifier = resultModifier,
                             )
                         }
                     }
@@ -955,6 +1011,11 @@ internal sealed interface AgentTimelineEntry {
         override val key: String,
         val messages: List<AgentChatMessageUi>,
     ) : AgentTimelineEntry
+
+    data class ImageGallery(
+        override val key: String,
+        val searches: List<ToolActivityMessageUi>,
+    ) : AgentTimelineEntry
 }
 
 /**
@@ -969,6 +1030,7 @@ internal fun List<AgentChatMessageUi>.toTimelineEntries(
         .flatMap { entry -> entry.messages.asSequence().map { it.id to entry } }
         .toMap()
     val workMessages = mutableListOf<AgentChatMessageUi>()
+    var galleryIndex: Int? = null
 
     fun flushWorkProcess() {
         if (workMessages.isEmpty()) return
@@ -986,6 +1048,19 @@ internal fun List<AgentChatMessageUi>.toTimelineEntries(
     }
 
     this@toTimelineEntries.forEach { message ->
+        if (message is UserMessageUi) galleryIndex = null
+        if (message is ToolActivityMessageUi && ImageSearch.isTool(message.toolName)) {
+            val index = galleryIndex
+            if (index == null) {
+                flushWorkProcess()
+                galleryIndex = size
+                add(AgentTimelineEntry.ImageGallery(message.id, listOf(message)))
+            } else {
+                val gallery = get(index) as AgentTimelineEntry.ImageGallery
+                set(index, gallery.copy(searches = gallery.searches + message))
+            }
+            return@forEach
+        }
         if (message.isWorkProcessMessage()) {
             workMessages += message
         } else {
@@ -998,6 +1073,7 @@ internal fun List<AgentChatMessageUi>.toTimelineEntries(
 
 private fun AgentTimelineEntry.contentType(): Any = when (this) {
     is AgentTimelineEntry.WorkProcess -> AgentTimelineEntry.WorkProcess::class
+    is AgentTimelineEntry.ImageGallery -> AgentTimelineEntry.ImageGallery::class
     is AgentTimelineEntry.Message -> message::class
 }
 
@@ -1060,6 +1136,7 @@ private fun AgentChatBottomBar(
     canCompactContext: Boolean,
     onStop: () -> Unit,
     onAttachImage: (String) -> Unit,
+    onMoveImage: (String, String) -> Unit,
     onRemoveImage: (String) -> Unit,
     onAttachFiles: (List<String>) -> Unit,
     onAttachFolder: (String) -> Unit,
@@ -1122,6 +1199,7 @@ private fun AgentChatBottomBar(
                 canCompactContext = canCompactContext,
                 onStop = onStop,
                 onAttachImage = onAttachImage,
+                onMoveImage = onMoveImage,
                 onRemoveImage = onRemoveImage,
                 onAttachFiles = onAttachFiles,
                 onAttachFolder = onAttachFolder,

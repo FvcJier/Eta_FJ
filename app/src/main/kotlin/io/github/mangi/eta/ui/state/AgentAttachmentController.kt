@@ -22,6 +22,8 @@ import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -38,6 +40,8 @@ internal class AgentAttachmentController(
 ) {
 
     private var ownerVersion = 0L
+    private val imageImportMutex = Mutex()
+    private val importingImages = mutableSetOf<Pair<Long, String>>()
 
     /** 切换、新建、删除或修订会话时递增所有权版本，丢弃旧会话的异步附件结果。 */
     fun invalidatePendingOwner() {
@@ -45,72 +49,77 @@ internal class AgentAttachmentController(
     }
 
     fun attachImage(uri: String) {
-        scope.launch(Dispatchers.IO) {
+        val capturedVersion = ownerVersion
+        scope.launch(Dispatchers.Main.immediate) {
+            val importKey = capturedVersion to uri
+            if (!importingImages.add(importKey)) return@launch
             try {
-                val staged = AgentImageCodec.stageAttachment(
-                    context = appContext,
-                    value = uri,
-                    source = "user_attach",
-                )
-                val image = when (staged) {
-                    is AgentImageCodec.StageResult.Success -> staged.image
-                    AgentImageCodec.StageResult.InsufficientStorage -> {
-                        withContext(Dispatchers.Main) {
-                            Toast.makeText(
-                                appContext,
-                                appContext.getString(R.string.capability_import_insufficient_storage),
-                                Toast.LENGTH_SHORT,
-                            ).show()
+                // Keep multi-selection in tap order and avoid decoding several large images at once.
+                imageImportMutex.withLock {
+                    if (capturedVersion != ownerVersion) return@withLock
+                    if (currentHomeState().pendingImages.any { it.sourceUri == uri }) return@withLock
+                    val pending = withContext(Dispatchers.IO) { stagePendingImage(uri) } ?: return@withLock
+                    if (capturedVersion != ownerVersion) {
+                        withContext(Dispatchers.IO) {
+                            deleteStagedAttachmentIfLocal(pending.uri)
+                            deleteStagedAttachmentIfLocal(pending.dataUrl)
                         }
-                        return@launch
+                        return@withLock
                     }
-                    AgentImageCodec.StageResult.InvalidImage -> {
-                        withContext(Dispatchers.Main) {
-                            Toast.makeText(
-                                appContext,
-                                appContext.getString(R.string.state_ui_unable_to_read_this_image_please_try_again_or_us_d94978),
-                                Toast.LENGTH_SHORT,
-                            ).show()
-                        }
-                        return@launch
-                    }
-                }
-                val preview = AgentImageCodec.previewFromReference(appContext, image)
-                if (preview == null) {
-                    deleteStagedAttachmentIfLocal(image.reference)
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(
-                            appContext,
-                            appContext.getString(R.string.state_ui_unable_to_read_this_image_please_try_again_or_us_d94978),
-                            Toast.LENGTH_SHORT,
-                        ).show()
-                    }
-                    return@launch
-                }
-                val pending = PendingImageUi(
-                    id = "img-${UUID.randomUUID()}",
-                    // 后续发送直接对私有暂存文件开只读 fd 零拷贝传输，既脱离 Photo Picker URI 生命周期，
-                    // 也不在 UI 堆内存中囤积整张原图的 Base64。
-                    uri = image.reference,
-                    dataUrl = preview.reference,
-                    mimeType = image.mimeType,
-                )
-                withContext(Dispatchers.Main) {
                     val home = currentHomeState()
                     updateCurrentConversation(home.copy(pendingImages = home.pendingImages + pending), true)
                 }
             } finally {
-                val selectedUri = Uri.parse(uri)
-                if (selectedUri.scheme == ContentResolver.SCHEME_CONTENT) {
-                    runCatching {
-                        appContext.contentResolver.releasePersistableUriPermission(
-                            selectedUri,
-                            Intent.FLAG_GRANT_READ_URI_PERMISSION,
-                        )
-                    }
-                }
+                importingImages.remove(importKey)
+                withContext(Dispatchers.IO) { releaseImageSource(Uri.parse(uri)) }
             }
         }
+    }
+
+    private suspend fun stagePendingImage(uri: String): PendingImageUi? {
+        val staged = AgentImageCodec.stageAttachment(appContext, uri, "user_attach")
+        val image = (staged as? AgentImageCodec.StageResult.Success)?.image
+        val preview = image?.let { AgentImageCodec.previewFromReference(appContext, it) }
+        if (image == null || preview == null) {
+            image?.let { deleteStagedAttachmentIfLocal(it.reference) }
+            val message = if (staged == AgentImageCodec.StageResult.InsufficientStorage) {
+                R.string.capability_import_insufficient_storage
+            } else {
+                R.string.state_ui_unable_to_read_this_image_please_try_again_or_us_d94978
+            }
+            withContext(Dispatchers.Main) { Toast.makeText(appContext, message, Toast.LENGTH_SHORT).show() }
+            return null
+        }
+        return PendingImageUi(
+            id = "img-${UUID.randomUUID()}",
+            uri = image.reference,
+            dataUrl = preview.reference,
+            mimeType = image.mimeType,
+            sourceUri = uri,
+        )
+    }
+
+    private fun releaseImageSource(uri: Uri) {
+        if (uri.scheme != ContentResolver.SCHEME_CONTENT) return
+        runCatching {
+            if (uri.authority == "${appContext.packageName}.fileprovider" &&
+                uri.pathSegments.firstOrNull() == "chat_captures"
+            ) {
+                appContext.contentResolver.delete(uri, null, null)
+            } else {
+                appContext.contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        }
+    }
+
+    fun movePendingImage(id: String, targetId: String) {
+        val home = currentHomeState()
+        val images = home.pendingImages.toMutableList()
+        val from = images.indexOfFirst { it.id == id }
+        val to = images.indexOfFirst { it.id == targetId }
+        if (from < 0 || to < 0 || from == to) return
+        images.add(to, images.removeAt(from))
+        updateCurrentConversation(home.copy(pendingImages = images), true)
     }
 
     fun removePendingImage(id: String) {

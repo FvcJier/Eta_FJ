@@ -14,6 +14,15 @@ internal data class AppLatestRelease(
     val url: String,
 )
 
+internal object EtaForkRepository {
+    const val SLUG = "FvcJier/Eta_FJ"
+    const val SOURCE_URL = "https://github.com/$SLUG"
+    const val ISSUES_URL = "$SOURCE_URL/issues"
+    // Enable once the repository accepts feedback and has a published APK, respectively.
+    const val ISSUES_ENABLED = false
+    const val UPDATE_ENABLED = false
+}
+
 /**
  * 应用更新检查：读取 GitHub 最新 Release 并与当前版本比较。
  *
@@ -87,6 +96,6 @@ internal object AppUpdateChecker {
         .readTimeout(8, TimeUnit.SECONDS)
         .build()
 
-    private const val LATEST_RELEASE_URL = "https://api.github.com/repos/Mangi-11/Eta/releases/latest"
+    private const val LATEST_RELEASE_URL = "https://api.github.com/repos/${EtaForkRepository.SLUG}/releases/latest"
     private const val USER_AGENT = "Eta-Update-Checker"
 }

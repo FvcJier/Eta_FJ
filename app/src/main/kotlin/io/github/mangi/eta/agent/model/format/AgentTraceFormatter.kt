@@ -3,6 +3,8 @@ package io.github.mangi.eta.agent.model.format
 import androidx.annotation.StringRes
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.imagegen.GeneratedImageActivityPayload
+import io.github.mangi.eta.agent.web.PixivSearch
+import io.github.mangi.eta.agent.web.ImageSearch
 import io.github.mangi.eta.agent.imagegen.ImageGenToolCatalog
 import io.github.mangi.eta.agent.subagent.AgentSubagentToolCatalog
 import io.github.mangi.eta.agent.subagent.SubagentActivitySnapshot
@@ -23,6 +25,7 @@ internal class AgentTraceFormatter {
         when (toolCall.name) {
             BROWSER_TOOL_NAME -> summarizeBrowserArguments(toolCall.argumentsJson)
             "web_search" -> AppStrings.get(R.string.trace_arg_web_search, "搜索网页")
+            ImageSearch.TOOL_NAME, PixivSearch.TOOL_NAME -> AppStrings.get(R.string.image_search_title, "搜图")
             "fetch_url" -> summarizeFetchArguments(toolCall.argumentsJson)
             "open_uri" -> summarizeOpenUriArguments(toolCall.argumentsJson)
             in AgentTerminalToolCatalog.names -> summarizeTerminalArguments(toolCall.name, toolCall.argumentsJson)
@@ -141,6 +144,8 @@ internal class AgentTraceFormatter {
             SubagentActivitySnapshot.initialFromArguments(toolCall.argumentsJson)?.encodeForWire()
         } else if (toolCall.name == ImageGenToolCatalog.TOOL_NAME) {
             GeneratedImageActivityPayload.initialFromArguments(toolCall.argumentsJson)?.encode()
+        } else if (ImageSearch.isTool(toolCall.name)) {
+            runCatching { ImageSearch.initial(JSONObject(toolCall.argumentsJson)).encode() }.getOrNull()
         } else if (toolCall.name in AgentTerminalToolCatalog.names || toolCall.name == "run_command") {
             runCatching {
                 JSONObject(toolCall.argumentsJson)

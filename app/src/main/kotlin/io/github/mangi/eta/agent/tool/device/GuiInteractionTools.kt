@@ -5,6 +5,7 @@ import android.graphics.Rect
 import android.os.SystemClock
 import android.view.Display
 import io.github.mangi.eta.agent.device.RootShellDeviceController
+import io.github.mangi.eta.agent.accessibility.AgentAccessibilityService
 import io.github.mangi.eta.agent.model.AgentScreenObservationContract
 import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.overlay.AgentHapticFeedback
@@ -53,11 +54,19 @@ internal class GuiInteractionTools(
     fun matchesGeneration(generation: Long): Boolean =
         publishedObservation.get().generation == generation
 
+    fun accessibilityConnectionChanged(): Boolean {
+        val observation = publishedObservation.get()
+        if (observation.accessibilityToken == AgentAccessibilityService.currentConnectionToken()) return false
+        clearObservation()
+        return true
+    }
+
     fun observeScreen(args: JSONObject, generation: Long?): AgentModelClient.ToolResult {
         clearObservation()
         val startedAt = SystemClock.elapsedRealtime()
         val options = AgentScreenObservationContract.resolve(args)
         val displayId = currentActiveDisplayId()
+        val accessibilityToken = AgentAccessibilityService.currentConnectionToken()
         val observation = screenObservationProvider?.invoke(options)
             ?: deviceController.observe(
                 includeScreenshot = options.includeScreenshot,
@@ -70,6 +79,7 @@ internal class GuiInteractionTools(
                 elements = observation.elementObservation,
                 coordinateSpace = observation.coordinateSpace,
                 generation = generation.takeIf { JSONObject(observation.content).optBoolean("ok") },
+                accessibilityToken = accessibilityToken,
             ),
         )
         logger.debug {
@@ -124,7 +134,11 @@ internal class GuiInteractionTools(
         // 新快照取代动作前的快照：旧 index 在界面变化后本就不可靠，继续保留只会让模型误用。
         publishObservation(
             if (after.elementObservation == null) PublishedObservation()
-            else publishedObservation.get().copy(elements = after.elementObservation, coordinateSpace = after.coordinateSpace),
+            else publishedObservation.get().copy(
+                elements = after.elementObservation,
+                coordinateSpace = after.coordinateSpace,
+                accessibilityToken = AgentAccessibilityService.currentConnectionToken(),
+            ),
         )
         result.put("after", AgentAfterActionSummary.build(before, after))
         return AgentModelClient.ToolResult(result.toString())
@@ -554,6 +568,7 @@ internal class GuiInteractionTools(
         val elements: RootShellDeviceController.ElementObservation? = null,
         val coordinateSpace: RootShellDeviceController.CoordinateSpace? = null,
         val generation: Long? = null,
+        val accessibilityToken: Long? = null,
     )
 }
 

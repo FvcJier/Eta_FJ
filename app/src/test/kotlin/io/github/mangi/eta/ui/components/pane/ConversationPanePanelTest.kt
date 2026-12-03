@@ -142,7 +142,7 @@ class ConversationPanePanelTest {
                             paneState = paneState.copy(searchQuery = query)
                         },
                         onNewConversation = { newChatCount++ },
-                        onConversationSelected = { selectedConversation = it },
+                        onConversationSelected = { selectedConversation = it.id },
                         onConversationTogglePin = {},
                         onConversationRename = {},
                         onConversationExport = {},

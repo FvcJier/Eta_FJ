@@ -172,7 +172,8 @@
     <string name="imagegen_card_save_failed">Failed to save. Please try again</string>
     <string name="imagegen_card_action_share">Share</string>
     <string name="imagegen_card_share_failed">Failed to share</string>
-    <string name="imagegen_card_action_edit">Edit</string>
+    <string name="imagegen_card_action_edit">Edit this image</string>
+    <string name="imagegen_card_reference_image">Reference image</string>
     <string name="imagegen_card_edit_loaded_hint">Attached to input. Describe the changes you want.</string>
     <string name="imagegen_card_prompt_label">Prompt</string>
     <string name="imagegen_card_image_missing">Local image was cleared</string>
@@ -231,4 +232,13 @@
     <string name="imagegen_http_error_summary">%1$s request failed (HTTP %2$d): %3$s</string>
     <string name="imagegen_http_error_summary_with_code">%1$s request failed (HTTP %2$d / %3$s): %4$s</string>
     <string name="imagegen_deprecation_gpt_image_1">OpenAI has retired gpt-image-1. Switch to gpt-image-2.6-flare, gpt-image-2.5-flare, or gpt-image-1.5 instead.</string>
+    <string name="imagegen_card_generate_again">Generate one more</string>
+    <string name="imagegen_card_edit_prompt">Edit and rerun</string>
+    <string name="imagegen_card_view_source">View source</string>
+    <string name="imagegen_card_outcome_unknown">Result unknown</string>
+    <string name="imagegen_card_repeat_confirmation">Submitting again may incur another charge.</string>
+    <string name="imagegen_card_submit">Generate</string>
+    <string name="imagegen_action_disabled_tool">Image generation tool is disabled</string>
+    <string name="imagegen_compare_hold">Hold to see original</string>
+    <string name="imagegen_compare_original">Original</string>
 </resources>

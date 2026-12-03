@@ -34,6 +34,8 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -67,6 +69,9 @@ import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.imagegen.GeneratedImageActivityPayload
 import io.github.mangi.eta.agent.imagegen.GeneratedImageStore
+import io.github.mangi.eta.agent.imagegen.ImageGenAction
+import io.github.mangi.eta.data.model.ImageGenAspectRatio
+import io.github.mangi.eta.data.model.ImageGenResolution
 import io.github.mangi.eta.ui.model.ToolActivityMessageUi
 import io.github.mangi.eta.ui.model.ToolActivityStatusUi
 import java.io.File
@@ -76,11 +81,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import io.github.mangi.eta.ui.components.ChatImagePreviewer
 import io.github.mangi.eta.ui.components.LocalChatImagePreviewer
+import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import io.github.mangi.eta.ui.components.StatusError
 import io.github.mangi.eta.ui.components.color
 import io.github.mangi.eta.ui.components.label
@@ -99,10 +108,12 @@ internal fun GeneratedImageMessageCard(
     message: ToolActivityMessageUi,
     assistantOverlay: Boolean = false,
     onEditImage: ((String) -> Unit)? = null,
+    onGeneratedImageAction: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val payload = remember(message.command) { GeneratedImageActivityPayload.decode(message.command) }
     val horizontalPad = if (assistantOverlay) 14.dp else 20.dp
+    var promptDraft by rememberSaveable(message.id) { mutableStateOf<ImageGenAction?>(null) }
 
     Box(
         modifier = modifier
@@ -126,6 +137,23 @@ internal fun GeneratedImageMessageCard(
                         payload = payload!!,
                         assistantOverlay = assistantOverlay,
                         onEditImage = onEditImage,
+                        onGeneratedImageAction = onGeneratedImageAction?.let { submit ->
+                            { image ->
+                                promptDraft = ImageGenAction(
+                                    prompt = "",
+                                    aspectRatio = ImageGenAspectRatio.fromWireValue(payload!!.aspectRatio),
+                                    resolution = payload.resolution.takeIf(String::isNotBlank)?.let(ImageGenResolution::fromWireValue),
+                                    referenceIds = listOf(image.id),
+                                    profile = payload.repeatAction?.profile,
+                                )
+                            }
+                        },
+                        onEditPrompt = payload.repeatAction?.takeIf { onGeneratedImageAction != null }?.let { repeat ->
+                            { promptDraft = repeat }
+                        },
+                        onRepeat = payload.repeatAction?.takeIf { onGeneratedImageAction != null }?.let { repeat ->
+                            { onGeneratedImageAction?.invoke(repeat.encode()) }
+                        },
                     )
                 } else {
                     GeneratedImageStatusNotice(
@@ -146,6 +174,53 @@ internal fun GeneratedImageMessageCard(
                     isError = true,
                     title = failedTitle,
                     detail = detail,
+                )
+            }
+        }
+    }
+    val action = promptDraft
+    if (action != null && onGeneratedImageAction != null) {
+        ImageGenActionDialog(
+            action = action,
+            onDismiss = { promptDraft = null },
+            onSubmit = {
+                promptDraft = null
+                onGeneratedImageAction(it.encode())
+            },
+        )
+    }
+}
+
+@Composable
+private fun ImageGenActionDialog(
+    action: ImageGenAction,
+    onDismiss: () -> Unit,
+    onSubmit: (ImageGenAction) -> Unit,
+) {
+    var prompt by rememberSaveable(action) { mutableStateOf(action.prompt) }
+    val label = stringResource(R.string.imagegen_card_prompt_label)
+    val valid = prompt.isNotBlank() && prompt.length <= ImageGenAction.MAX_PROMPT_CHARS
+    GlassDialog(
+        show = true,
+        backdrop = currentGlassOverlayBackdrop(),
+        title = stringResource(R.string.imagegen_card_edit_prompt),
+        onDismissRequest = onDismiss,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            TextField(
+                value = prompt,
+                onValueChange = { prompt = it.take(ImageGenAction.MAX_PROMPT_CHARS) },
+                label = label,
+                useLabelAsPlaceholder = true,
+                singleLine = false,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(text = stringResource(R.string.action_cancel), onClick = onDismiss)
+                TextButton(
+                    text = stringResource(R.string.imagegen_card_submit),
+                    enabled = valid,
+                    onClick = { if (valid) onSubmit(action.copy(prompt = prompt.trim())) },
                 )
             }
         }
@@ -270,6 +345,9 @@ private fun GeneratedImagesGalleryCard(
     payload: GeneratedImageActivityPayload,
     assistantOverlay: Boolean,
     onEditImage: ((String) -> Unit)?,
+    onGeneratedImageAction: ((GeneratedImageActivityPayload.GeneratedImageItem) -> Unit)? = null,
+    onEditPrompt: (() -> Unit)? = null,
+    onRepeat: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -278,6 +356,7 @@ private fun GeneratedImagesGalleryCard(
     val previewer = LocalChatImagePreviewer.current.takeUnless { assistantOverlay }
     val imageBounds = remember(messageId) { mutableStateMapOf<Int, Rect>() }
     val imagePaths = remember(payload.images) { payload.images.map { it.filePath } }
+    var selectedIndex by rememberSaveable(messageId) { mutableIntStateOf(0) }
     var promptExpanded by rememberSaveable(messageId) { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
 
@@ -294,6 +373,7 @@ private fun GeneratedImagesGalleryCard(
             groupKey = messageId,
             sourceBoundsProvider = { page -> imageBounds[page] },
             sourceCornerRadius = 16.dp,
+            comparisonImageId = payload.sourceImageIds.singleOrNull().takeIf { payload.referenceCount == 1 },
             onEditImage = onEditImage?.let { editCb ->
                 { path -> editCb(toAttachableUri(path)) }
             },
@@ -327,40 +407,29 @@ private fun GeneratedImagesGalleryCard(
                 onClick = { openPreviewAt(0) },
             )
         } else {
-            val rows = payload.images.chunked(2)
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                rows.forEachIndexed { rowIdx, rowItems ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        rowItems.forEachIndexed { colIdx, item ->
-                            val globalIdx = rowIdx * 2 + colIdx
-                            GeneratedImageTile(
-                                filePath = item.filePath,
-                                groupKey = messageId,
-                                index = globalIdx,
-                                previewer = previewer,
-                                surfaceBg = surfaceBg,
-                                borderColor = borderColor,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .aspectRatio(1f),
-                                onBoundsChanged = { rect -> imageBounds[globalIdx] = rect },
-                                onClick = { openPreviewAt(globalIdx) },
-                            )
-                        }
-                        if (rowItems.size == 1) {
-                            Spacer(modifier = Modifier.weight(1f))
-                        }
-                    }
-                }
+            ChatLocalImageDeck(
+                groupId = messageId,
+                pageCount = payload.images.size,
+                onSelected = { selectedIndex = it },
+            ) { index, active, tile ->
+                GeneratedImageTile(
+                    filePath = payload.images[index].filePath,
+                    groupKey = messageId,
+                    index = index,
+                    previewer = previewer,
+                    surfaceBg = surfaceBg,
+                    borderColor = borderColor,
+                    modifier = tile,
+                    maxDimensionPx = 1080,
+                    onBoundsChanged = { imageBounds[index] = it },
+                    onClick = if (active) ({ openPreviewAt(index) }) else null,
+                )
             }
         }
 
-        // 图片下方轻巧操作栏（单图或多图首图快捷保存/分享/继续编辑 + 提示词折叠）
+        // 图片下方轻巧操作栏，分享和继续编辑使用当前图片。
         if (!assistantOverlay) {
-            val firstPath = payload.images.first().filePath
+            val selectedImage = payload.images[selectedIndex.coerceIn(payload.images.indices)]
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -412,7 +481,7 @@ private fun GeneratedImagesGalleryCard(
                     onClick = {
                         scope.launch {
                             val res = withContext(Dispatchers.IO) {
-                                GeneratedImageStore.shareImage(context, firstPath)
+                                GeneratedImageStore.shareImage(context, selectedImage.filePath)
                             }
                             if (res.isFailure) {
                                 Toast.makeText(
@@ -424,7 +493,7 @@ private fun GeneratedImagesGalleryCard(
                         }
                     },
                 )
-                if (onEditImage != null) {
+                if (onGeneratedImageAction != null) {
                     ImageCardChipButton(
                         icon = Icons.Rounded.AutoFixHigh,
                         label = stringResource(R.string.imagegen_card_action_edit),
@@ -432,7 +501,18 @@ private fun GeneratedImagesGalleryCard(
                         contentColor = titleColor,
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onEditImage(toAttachableUri(firstPath))
+                            onGeneratedImageAction(selectedImage)
+                        },
+                    )
+                } else if (onEditImage != null) {
+                    ImageCardChipButton(
+                        icon = Icons.Rounded.AutoFixHigh,
+                        label = stringResource(R.string.imagegen_card_action_edit),
+                        surfaceBg = surfaceBg,
+                        contentColor = titleColor,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onEditImage(toAttachableUri(selectedImage.filePath))
                             Toast.makeText(
                                 context,
                                 resources.getString(R.string.imagegen_card_edit_loaded_hint),
@@ -442,7 +522,7 @@ private fun GeneratedImagesGalleryCard(
                     )
                 }
                 Spacer(modifier = Modifier.weight(1f))
-                if (payload.prompt.isNotBlank()) {
+                if (payload.prompt.isNotBlank() || onEditPrompt != null) {
                     Row(
                         modifier = Modifier
                             .clip(CircleShape)
@@ -495,6 +575,26 @@ private fun GeneratedImagesGalleryCard(
                         lineHeight = 17.sp,
                         color = titleColor.copy(alpha = 0.88f),
                     )
+                    if (onRepeat != null) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ImageCardChipButton(
+                                icon = Icons.Rounded.Refresh,
+                                label = stringResource(R.string.imagegen_card_generate_again),
+                                surfaceBg = surfaceBg,
+                                contentColor = titleColor,
+                                onClick = onRepeat,
+                            )
+                            if (onEditPrompt != null) {
+                                ImageCardChipButton(
+                                    icon = Icons.Rounded.Edit,
+                                    label = stringResource(R.string.imagegen_card_edit_prompt),
+                                    surfaceBg = surfaceBg,
+                                    contentColor = titleColor,
+                                    onClick = onEditPrompt,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -510,10 +610,11 @@ private fun GeneratedImageTile(
     surfaceBg: Color,
     borderColor: Color,
     modifier: Modifier = Modifier,
+    maxDimensionPx: Int = 1600,
     onBoundsChanged: (Rect) -> Unit,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
 ) {
-    val bitmap = rememberChatImageBitmap(source = filePath, maxDimensionPx = 1600)
+    val bitmap = rememberChatImageBitmap(source = filePath, maxDimensionPx = maxDimensionPx)
     val fileMissing = remember(filePath, bitmap) { bitmap == null && !File(filePath.removePrefix("file://")).isFile }
 
     Box(
@@ -526,7 +627,9 @@ private fun GeneratedImageTile(
             }
             .squircleSurface(color = surfaceBg, cornerRadius = 16.dp)
             .squircleBorder(0.75.dp, borderColor, 16.dp)
-            .clickable(enabled = bitmap != null && previewer != null, onClick = onClick),
+            .then(if (onClick != null && bitmap != null && previewer != null) {
+                Modifier.clickable(onClick = onClick)
+            } else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         when {

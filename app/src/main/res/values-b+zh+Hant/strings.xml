@@ -375,7 +375,7 @@
   <string name="ui_add_attachment_dba9e8">新增附件</string>
   <string name="ui_clear_all_memory_a43bd3">清空全部記憶？</string>
   <string name="ui_about_github_star_title">原始碼</string>
-  <string name="ui_about_github_star_hint">如果 Eta 幫到了你，請在 GitHub 點個 Star，這對我們意義重大</string>
+  <string name="ui_about_fork_version">%1$s (%2$s) · Eta FJ 修改版</string>
   <string name="ui_about_version_title">版本</string>
   <string name="ui_about_update_title">檢查更新</string>
   <string name="ui_about_update_checking">正在檢查…</string>
@@ -510,6 +510,7 @@
   <string name="state_unable_to_read_skills_599082">無法讀取 Skills</string>
   <string name="state_unable_to_read_skill_pack_a53563">無法讀取 Skill 包</string>
   <string name="state_accessibility_permissions_f80103">無障礙輔助權限</string>
+  <string name="accessibility_enabled_not_connected">開關已開啟，但服務未連線。若持續未連線，請在系統無障礙設定中關閉 Eta 後重新開啟。</string>
   <string name="state_replacement_confirmation_has_expired_please_select_t_fce9f2">替換確認已失效，請重新選擇 ZIP 檔案。</string>
   <string name="state_core_memory_is_automatically_injected_and_detailed_c_07232b">核心記憶自動注入，詳細內容由模型按需檢索</string>
   <string name="state_model_increments_tool_calls_and_final_results_are_sy_3f2321">模型增量、工具呼叫和最終結果會同步到目前對話</string>
@@ -1085,6 +1086,11 @@
   <string name="attachment_image">圖片</string>
   <string name="attachment_file">檔案</string>
   <string name="attachment_folder">資料夾</string>
+  <string name="attachment_camera">拍照</string>
+  <string name="attachment_path">檔案路徑</string>
+  <string name="attachment_show_recent">顯示近期圖片</string>
+  <string name="attachment_choose_more_recent">選擇更多圖片</string>
+  <string name="attachment_camera_unavailable">無法開啟相機</string>
   <string name="attachment_enter_path">輸入路徑</string>
   <string name="attachment_add">新增</string>
   <string name="suggestion_analyze_screen_prompt">擷取螢幕畫面並描述目前內容</string>
@@ -1282,6 +1288,8 @@
   <string name="chat_next_candidate">下一則候選回覆</string>
   <string name="chat_image_attachment">圖片附件</string>
   <string name="chat_view_image">查看圖片</string>
+  <string name="chat_expand_images">展開 %1$d 張</string>
+  <string name="chat_collapse_images">收起</string>
   <string name="reasoning_chip_off">思考</string>
   <string name="reasoning_chip_default">深度思考</string>
   <string name="chat_edit_preserve_following">儲存後原位更新這則訊息，並保留後續對話</string>
@@ -1427,4 +1435,11 @@
   <string name="scheduled_notification_gui_ready_title">排程任務就緒：%1$s</string>
   <string name="scheduled_action_run_now">立即試跑</string>
   <string name="scheduled_action_stop">停止執行</string>
+    <string name="provider_test_auth_rejected">介面已回應，驗證未通過。</string>
+    <string name="provider_test_dns_failure">無法解析網域，請核對介面位址和網路。</string>
+    <string name="provider_test_timeout">連線測試逾時，請檢查網路或閘道後重試。</string>
+    <string name="provider_test_check_key">檢查 API Key</string>
+    <string name="provider_test_check_address">檢查位址</string>
+    <string name="provider_test_network_settings">網路設定</string>
+    <string name="provider_test_sign_in_again">重新登入</string>
 </resources>

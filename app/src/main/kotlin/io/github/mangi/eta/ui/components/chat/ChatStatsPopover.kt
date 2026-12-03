@@ -426,12 +426,14 @@ internal fun ContextUsageStatsPopoverPopup(
                 onDismissRequest = onDismissRequest,
                 anchor = anchor,
                 backdrop = overlayBackdrop,
-                sizing = GlassPopupSizing(minWidth = 256.dp, maxWidth = 328.dp),
+                sizing = GlassPopupSizing(minWidth = 256.dp, maxWidth = 328.dp, maxHeight = 480.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                 anchorContent = anchorContent,
-                content = body,
-            )
+            ) {
+                // Miuix samples only the first eight direct children for the popup height.
+                Column(content = body)
+            }
         }
     } else if (show) {
         ChatStatsPopoverPopup(onDismissRequest = onDismissRequest, content = body)

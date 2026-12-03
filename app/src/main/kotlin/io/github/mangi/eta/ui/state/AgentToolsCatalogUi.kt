@@ -2,6 +2,8 @@ package io.github.mangi.eta.ui.state
 
 import android.content.Context
 import io.github.mangi.eta.R
+import io.github.mangi.eta.agent.web.PixivSearch
+import io.github.mangi.eta.agent.web.ImageSearch
 import io.github.mangi.eta.ui.model.AgentToolsUiState
 import io.github.mangi.eta.ui.model.ToolGroupUi
 import io.github.mangi.eta.ui.model.ToolItemUi
@@ -38,6 +40,8 @@ internal fun buildToolsState(context: Context): AgentToolsUiState =
                 title = context.getString(R.string.state_web_browsing_e56105),
                 tools = listOf(
                     ToolItemUi("web_search", context.getString(R.string.tool_web_search), context.getString(R.string.tool_web_search_description)),
+                    ToolItemUi(ImageSearch.TOOL_NAME, context.getString(R.string.image_search_title), context.getString(R.string.image_search_description)),
+                    ToolItemUi(PixivSearch.TOOL_NAME, context.getString(R.string.pixiv_search_title), context.getString(R.string.pixiv_search_description)),
                     ToolItemUi("fetch_url", context.getString(R.string.tool_fetch_url), context.getString(R.string.tool_fetch_url_description)),
                     ToolItemUi("browser_use", context.getString(R.string.tool_ui_agent_browser_a66bd5), context.getString(R.string.tool_ui_open_web_pages_off_screen_and_keep_a_takeover_br_72972e)),
                 ),

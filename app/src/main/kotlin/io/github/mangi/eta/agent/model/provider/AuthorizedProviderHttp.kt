@@ -16,6 +16,7 @@ internal object AuthorizedProviderHttp {
         authMode: String,
         request: Request,
         controller: AgentRunController,
+        retryUnauthorized: Boolean = true,
         accessToken: (String, String, AgentRunController, String?) -> String =
             { id, mode, run, rejected -> ProviderCredentialRepository.accessToken(id, mode, run, rejected) },
         consume: (Response) -> T,
@@ -46,7 +47,7 @@ internal object AuthorizedProviderHttp {
                 controller.throwIfCancelled()
                 call.execute().use { response ->
                     controller.throwIfCancelled()
-                    if (profile != null && response.code == 401 && !refreshed) {
+                    if (profile != null && response.code == 401 && !refreshed && retryUnauthorized) {
                         rejectedToken = token
                         refreshed = true
                     } else {

@@ -1,5 +1,6 @@
 package io.github.mangi.eta.ui.model
 
+import io.github.mangi.eta.data.repository.searchExcerpt
 import io.github.mangi.eta.agent.model.AgentFileReferencePromptCodec
 
 /**
@@ -11,37 +12,20 @@ internal fun AgentChatHomeUiState.contentMatches(
     noticeText: (SystemNoticeCode) -> String,
 ): Boolean {
     if (query.isBlank()) return true
-    return messages.any { message -> message.matches(query, noticeText) }
+    return messages.any { it.matchExcerpt(query, noticeText) != null }
 }
 
-private fun AgentChatMessageUi.matches(
-    query: String,
-    noticeText: (SystemNoticeCode) -> String,
-): Boolean = when (this) {
-    is UserMessageUi -> {
-        val prompt = AgentFileReferencePromptCodec.parse(content)
-        prompt.request.contains(query, ignoreCase = true) ||
-            prompt.references.any { reference ->
-                reference.displayName.contains(query, ignoreCase = true) ||
-                    reference.absolutePath.contains(query, ignoreCase = true)
-            }
+internal fun AgentChatMessageUi.matchExcerpt(query: String, noticeText: (SystemNoticeCode) -> String): String? = when (this) {
+    is UserMessageUi -> AgentFileReferencePromptCodec.parse(content).let { prompt ->
+        prompt.request.searchExcerpt(query) ?: prompt.references.firstNotNullOfOrNull {
+            it.displayName.searchExcerpt(query) ?: it.absolutePath.searchExcerpt(query)
+        }
     }
-
-    is AgentMessageUi -> content.contains(query, ignoreCase = true)
-
-    is ThinkingMessageUi -> content.contains(query, ignoreCase = true)
-
-    is ToolActivityMessageUi ->
-        toolName.contains(query, ignoreCase = true) ||
-            command?.contains(query, ignoreCase = true) == true ||
-            argumentsSummary.contains(query, ignoreCase = true) ||
-            resultSummary?.contains(query, ignoreCase = true) == true
-
-    is ToolSummaryMessageUi -> tools.any { it.contains(query, ignoreCase = true) }
-
-    is SystemNoticeMessageUi ->
-        noticeText(code).contains(query, ignoreCase = true) ||
-            detail?.contains(query, ignoreCase = true) == true
-
-    else -> false
+    is AgentMessageUi -> content.searchExcerpt(query)
+    is ThinkingMessageUi -> content.searchExcerpt(query)
+    is ToolActivityMessageUi -> toolName.searchExcerpt(query) ?: command?.searchExcerpt(query)
+        ?: argumentsSummary.searchExcerpt(query) ?: resultSummary?.searchExcerpt(query)
+    is ToolSummaryMessageUi -> tools.firstNotNullOfOrNull { it.searchExcerpt(query) }
+    is SystemNoticeMessageUi -> noticeText(code).searchExcerpt(query) ?: detail?.searchExcerpt(query)
+    else -> null
 }

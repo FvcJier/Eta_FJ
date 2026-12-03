@@ -8,6 +8,17 @@ import org.json.JSONObject
 
 internal object ProviderReasoning {
     private const val ANTHROPIC_LARGE_MAX_TOKENS = 65_536
+    private val deepSeekV4Model = Regex(
+        """deepseek-(?:flash|v4(?:\.\d+)?-(?:flash|pro)(?:-\d{4,8})?)""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    fun isDeepSeekV4Model(model: String): Boolean =
+        deepSeekV4Model.matches(model.trim().substringAfterLast('/'))
+
+    fun disableDeepSeekThinking(request: JSONObject) {
+        applyDeepSeek(request, ReasoningEffort.OFF)
+    }
 
     fun applyOpenAiCompatibleRequest(
         request: JSONObject,

@@ -161,12 +161,13 @@ internal object AnthropicMessagesProvider : AgentProviderClient {
                     converted.optJSONObject(converted.length() - 1)?.let(::cacheBreakpoint)
                     request.put("tools", converted)
                 }
-                markConversationBreakpoint(anthropicMessages)
+                if (purpose != ProviderRequestPurpose.MODEL_SPEED_TEST) markConversationBreakpoint(anthropicMessages)
                 RequestBodyMerge.mergeCustomBody(request, customBody)
                 val explicitMaxTokens = request.opt("max_tokens")
                     .takeIf { customBody.any { body -> body.key == "max_tokens" } }
                 ProviderReasoning.applyAnthropicRequest(request, config)
                 if (explicitMaxTokens != null) request.put("max_tokens", explicitMaxTokens)
+                if (purpose == ProviderRequestPurpose.MODEL_SPEED_TEST) request.put("max_tokens", MODEL_SPEED_TEST_OUTPUT_LIMIT)
             }
     }
 

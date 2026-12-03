@@ -3,6 +3,7 @@ package io.github.mangi.eta.agent.model.provider.openai
 import org.json.JSONArray
 import org.json.JSONObject
 import io.github.mangi.eta.agent.model.provider.AgentModelClient
+import io.github.mangi.eta.agent.model.provider.MODEL_SPEED_TEST_OUTPUT_LIMIT
 import io.github.mangi.eta.agent.model.provider.ProviderReasoning
 import io.github.mangi.eta.agent.model.provider.ProviderRequestPurpose
 import io.github.mangi.eta.agent.model.provider.RequestBodyMerge
@@ -41,6 +42,9 @@ internal object ResponsesRequestBuilder {
         request.remove("previous_response_id")
         request.remove("reasoning")
         ProviderReasoning.applyResponsesRequest(request, config)
+        if (purpose == ProviderRequestPurpose.MODEL_SPEED_TEST) {
+            request.put("max_output_tokens", MODEL_SPEED_TEST_OUTPUT_LIMIT)
+        }
         SubscriptionResponsesRequest.configure(request, config)
         return request
     }

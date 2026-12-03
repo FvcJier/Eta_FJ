@@ -3,6 +3,7 @@ package io.github.mangi.eta.agent.tool
 import android.content.Context
 import android.content.ClipData
 import android.content.ClipboardManager
+import io.github.mangi.eta.agent.accessibility.AgentAccessibilityService
 import io.github.mangi.eta.agent.device.RootShellDeviceController
 import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.model.AgentScreenObservationContract
@@ -18,9 +19,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -88,6 +91,32 @@ class AgentLocalToolsPermissionTest {
             assertEquals("NO_OBSERVATION", call("type_text", """{"text":"旧页面不能输入"}""").getString("code"))
             assertTrue(call("observe_screen").getBoolean("ok"))
             assertEquals("ACTION_REACHED", call("type_text", """{"text":"新观察后到达动作边界"}""").getString("code"))
+        }
+    }
+
+    @Test
+    fun rebindingAccessibilityInvalidatesPreviouslyObservedCoordinatesAndNodes() {
+        val service = Robolectric.buildService(AgentAccessibilityService::class.java).create()
+        try {
+            ReflectionHelpers.callInstanceMethod<Unit>(service.get(), "onServiceConnected")
+            tools(screenObservationProvider = { observation("before-rebind", it.includeScreenshot) }).use { tools ->
+                fun call(name: String, args: String = "{}") =
+                    JSONObject(tools.execute(AgentModelClient.ToolCall(name, name, args)).content)
+
+                repeat(2) { kind ->
+                    assertTrue(call("observe_screen").getBoolean("ok"))
+                    ReflectionHelpers.callInstanceMethod<Unit>(service.get(), "onServiceConnected")
+                    val result = if (kind == 0) {
+                        call("tap", """{"x":1,"y":1,"coordinate_space":"screen"}""")
+                    } else {
+                        call("tap_element", """{"index":0,"observation_id":"before-rebind"}""")
+                    }
+                    assertEquals("NO_OBSERVATION", result.getString("code"))
+                    assertTrue(result.getString("message").contains("无障碍连接已变化"))
+                }
+            }
+        } finally {
+            service.destroy()
         }
     }
 

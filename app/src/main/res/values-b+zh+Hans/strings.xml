@@ -387,7 +387,7 @@
   <string name="ui_add_attachment_dba9e8">添加附件</string>
   <string name="ui_clear_all_memory_a43bd3">清空全部记忆？</string>
   <string name="ui_about_github_star_title">源代码</string>
-  <string name="ui_about_github_star_hint">如果 Eta 帮到了你，请在 GitHub 点个 Star，这对我们意义重大</string>
+  <string name="ui_about_fork_version">%1$s (%2$s) · Eta FJ 二改版</string>
   <string name="ui_about_version_title">版本</string>
   <string name="ui_about_update_title">检查更新</string>
   <string name="ui_about_update_checking">正在检查…</string>
@@ -522,6 +522,7 @@
   <string name="state_unable_to_read_skills_599082">无法读取 Skills</string>
   <string name="state_unable_to_read_skill_pack_a53563">无法读取 Skill 包</string>
   <string name="state_accessibility_permissions_f80103">无障碍辅助权限</string>
+  <string name="accessibility_enabled_not_connected">开关已开启，但服务未连接。如果一直未连接，请在系统无障碍设置中关闭 Eta 后重新开启。</string>
   <string name="state_replacement_confirmation_has_expired_please_select_t_fce9f2">替换确认已失效，请重新选择 ZIP 文件。</string>
   <string name="state_core_memory_is_automatically_injected_and_detailed_c_07232b">核心记忆自动注入，详细内容由模型按需检索</string>
   <string name="state_model_increments_tool_calls_and_final_results_are_sy_3f2321">模型增量、工具调用和最终结果会同步到当前对话</string>
@@ -1097,6 +1098,11 @@
   <string name="attachment_image">图片</string>
   <string name="attachment_file">文件</string>
   <string name="attachment_folder">文件夹</string>
+  <string name="attachment_camera">拍照</string>
+  <string name="attachment_path">文件路径</string>
+  <string name="attachment_show_recent">显示最近图片</string>
+  <string name="attachment_choose_more_recent">选择更多图片</string>
+  <string name="attachment_camera_unavailable">无法打开相机</string>
   <string name="attachment_enter_path">输入路径</string>
   <string name="attachment_add">添加</string>
   <string name="suggestion_analyze_screen_prompt">截图并描述当前屏幕</string>
@@ -1307,6 +1313,8 @@
   <string name="chat_next_candidate">下一条候选回复</string>
   <string name="chat_image_attachment">图片附件</string>
   <string name="chat_view_image">查看图片</string>
+  <string name="chat_expand_images">展开 %1$d 张</string>
+  <string name="chat_collapse_images">收起</string>
   <string name="reasoning_chip_off">思考</string>
   <string name="reasoning_chip_default">深度思考</string>
   <string name="chat_edit_preserve_following">保存后原位更新这条消息，并保留后续对话</string>
@@ -1530,4 +1538,11 @@
   <string name="scheduled_notification_gui_ready_title">定时任务就绪：%1$s</string>
   <string name="scheduled_action_run_now">立即试跑</string>
   <string name="scheduled_action_stop">停止运行</string>
+    <string name="provider_test_auth_rejected">接口已响应，认证未通过。</string>
+    <string name="provider_test_dns_failure">无法解析域名，请核对接口地址和网络。</string>
+    <string name="provider_test_timeout">连接测试超时，请检查网络或网关后重试。</string>
+    <string name="provider_test_check_key">检查 API Key</string>
+    <string name="provider_test_check_address">检查地址</string>
+    <string name="provider_test_network_settings">网络设置</string>
+    <string name="provider_test_sign_in_again">重新登录</string>
 </resources>

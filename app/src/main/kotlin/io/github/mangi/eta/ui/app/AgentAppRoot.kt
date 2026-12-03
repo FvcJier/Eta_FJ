@@ -196,6 +196,7 @@ fun AgentAppRoot(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    var searchJump by remember { mutableStateOf<Pair<String, String>?>(null) }
     var conversationPaneOpen by rememberSaveable { mutableStateOf(false) }
     var conversationRenameTarget by remember { mutableStateOf<ConversationSummaryUi?>(null) }
     var conversationDeleteTarget by remember { mutableStateOf<ConversationSummaryUi?>(null) }
@@ -345,7 +346,10 @@ fun AgentAppRoot(
             onNewConversation = { createConversation() },
             onOpenTerminal = { pushRoute(AppRoute.Terminal) },
             onOpenBrowser = { openConversationBrowser() },
-            onSelectConversation = { conversationId -> selectConversation(conversationId) },
+            onSelectConversation = { result ->
+                searchJump = result.hitMessageId?.let { result.id to it }
+                selectConversation(result.id)
+            },
             onConversationTogglePin = { conversation ->
                 agentState.toggleConversationPin(conversation.id)
             },
@@ -419,6 +423,8 @@ fun AgentAppRoot(
                         RoutedShell(route = AppRoute.Home, applyShellPadding = false) { shellPadding ->
                             AgentHomeScreen(
                                 state = agentState.homeState,
+                                searchMessageId = searchJump?.takeIf { it.first == agentState.conversationPaneState.selectedConversationId }?.second,
+                                onSearchJumpFinished = { searchJump = null },
                                 modelPickerState = agentState.modelPickerState,
                                 isBranching = agentState.isBranchingCurrentConversation,
                                 conversationKey = agentState.conversationPaneState.selectedConversationId,
@@ -439,6 +445,8 @@ fun AgentAppRoot(
                                         is AgentHomeAction.RemoveQueuedMessage -> agentState.removeQueuedMessage(action.id)
                                         AgentHomeAction.StopRun -> agentState.stopCurrentRun()
                                         is AgentHomeAction.ImageAttached -> agentState.attachImage(action.uri)
+                                        is AgentHomeAction.SubmitImageGeneration -> agentState.submitImageGeneration(action.actionJson)
+                                        is AgentHomeAction.MoveImage -> agentState.movePendingImage(action.id, action.targetId)
                                         is AgentHomeAction.RemoveImage -> agentState.removePendingImage(action.id)
                                         is AgentHomeAction.FilesAttached -> agentState.attachFiles(action.uris)
                                         is AgentHomeAction.FolderAttached -> agentState.attachFolder(action.uri)

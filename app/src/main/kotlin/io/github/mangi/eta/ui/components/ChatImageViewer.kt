@@ -52,6 +52,9 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -68,6 +71,7 @@ import kotlin.math.abs
 import kotlinx.coroutines.launch
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
@@ -85,6 +89,7 @@ import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.chat.decodeLocalFileBitmap
 import io.github.mangi.eta.ui.components.chat.rememberChatImageBitmap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -105,6 +110,7 @@ internal class ChatImagePreviewer {
         sourceBoundsProvider: ((Int) -> Rect?)? = null,
         sourceCornerRadius: Dp = 16.dp,
         onEditImage: ((String) -> Unit)? = null,
+        comparisonImageId: String? = null,
     ) {
         if (images.isEmpty()) return
         val safeIndex = initialIndex.coerceIn(0, images.lastIndex)
@@ -118,6 +124,7 @@ internal class ChatImagePreviewer {
             sourceBoundsProvider = sourceBoundsProvider,
             sourceCornerRadius = sourceCornerRadius,
             onEditImage = onEditImage,
+            comparisonImageId = comparisonImageId,
         )
         targetOpen = true
     }
@@ -153,6 +160,7 @@ internal class ChatImagePreviewRequest(
     val sourceBoundsProvider: ((Int) -> Rect?)?,
     val sourceCornerRadius: Dp,
     val onEditImage: ((String) -> Unit)? = null,
+    val comparisonImageId: String? = null,
 )
 
 internal val LocalChatImagePreviewer = compositionLocalOf<ChatImagePreviewer?> { null }
@@ -233,6 +241,25 @@ private fun ChatImageViewerOverlay(
         }
     }
 
+    val context = LocalContext.current
+    var comparisonPressed by remember { mutableStateOf(false) }
+    var comparisonRequested by remember { mutableStateOf(false) }
+    var comparisonUnavailable by remember { mutableStateOf(false) }
+    var comparisonBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+    val comparisonId = request.comparisonImageId
+    LaunchedEffect(comparisonRequested, comparisonId) {
+        if (comparisonRequested && comparisonId != null) {
+            comparisonBitmap = withContext(Dispatchers.IO) {
+                GeneratedImageStore.findById(context, comparisonId)?.let {
+                    decodeLocalFileBitmap(it.filePath, maxDimensionPx = 2048)
+                }
+            }
+            comparisonUnavailable = comparisonBitmap == null
+        }
+    }
+    val originalForPage: (Int) -> ImageBitmap? = { page ->
+        comparisonBitmap.takeIf { comparisonPressed && targetOpen && page == previewer.activePage }
+    }
     var zoomedPage by remember { mutableIntStateOf(-1) }
     val sourceCornerPx = with(LocalDensity.current) { request.sourceCornerRadius.toPx() }
 
@@ -251,6 +278,7 @@ private fun ChatImageViewerOverlay(
             )
             HeroZoomableImageCanvas(
                 bitmap = bitmap,
+                comparisonBitmap = { originalForPage(0) },
                 progress = { progress.value },
                 closing = !targetOpen,
                 sourceRect = sourceRect,
@@ -265,6 +293,7 @@ private fun ChatImageViewerOverlay(
                 pageCount = { request.images.size },
             )
             LaunchedEffect(pagerState.currentPage) {
+                comparisonPressed = false
                 previewer.activePage = pagerState.currentPage
             }
             val pagerScrollEnabled by remember {
@@ -288,6 +317,7 @@ private fun ChatImageViewerOverlay(
                 }
                 HeroZoomableImageCanvas(
                     bitmap = bitmap,
+                    comparisonBitmap = { originalForPage(page) },
                     progress = { progress.value },
                     closing = !targetOpen,
                     sourceRect = sourceRect,
@@ -336,77 +366,118 @@ private fun ChatImageViewerOverlay(
             val viewerScope = rememberCoroutineScope()
             val viewerHaptic = LocalHapticFeedback.current
             var saving by remember { mutableStateOf(false) }
-            Row(
+            Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .graphicsLayer {
                         alpha = ((progress.value - 0.45f) / 0.55f).coerceIn(0f, 1f)
                     }
                     .navigationBarsPadding()
-                    .padding(bottom = 20.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.56f))
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .padding(bottom = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                ViewerActionPill(
-                    icon = Icons.Rounded.Download,
-                    label = stringResource(if (saving) R.string.ui_misc_saving else R.string.action_save),
-                    enabled = !saving,
-                    onClick = {
-                        if (saving) return@ViewerActionPill
-                        saving = true
-                        viewerScope.launch {
-                            val result = withContext(Dispatchers.IO) {
-                                GeneratedImageStore.saveToSystemGallery(viewerContext, currentSource)
+                if (comparisonId != null && !comparisonUnavailable && targetOpen) {
+                    val holdLabel = stringResource(R.string.imagegen_compare_hold)
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.68f))
+                            .semantics(mergeDescendants = true) {
+                                role = Role.Button
+                                onClick {
+                                    comparisonRequested = true
+                                    comparisonPressed = !comparisonPressed
+                                    true
+                                }
                             }
-                            saving = false
-                            if (result.isSuccess) {
-                                viewerHaptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                Toast.makeText(
-                                    viewerContext,
-                                    viewerResources.getString(R.string.ui_misc_image_saved_gallery),
-                                    Toast.LENGTH_SHORT,
-                                ).show()
-                            } else {
-                                Toast.makeText(
-                                    viewerContext,
-                                    viewerResources.getString(R.string.ui_misc_save_failed_retry),
-                                    Toast.LENGTH_SHORT,
-                                ).show()
+                            .pointerInput(comparisonId) {
+                                detectTapGestures(onPress = {
+                                    comparisonRequested = true
+                                    comparisonPressed = true
+                                    try {
+                                        tryAwaitRelease()
+                                    } finally {
+                                        comparisonPressed = false
+                                    }
+                                })
                             }
-                        }
-                    },
-                )
-                ViewerActionPill(
-                    icon = Icons.Rounded.Share,
-                    label = stringResource(R.string.ui_misc_share),
-                    onClick = {
-                        viewerScope.launch {
-                            val result = withContext(Dispatchers.IO) {
-                                GeneratedImageStore.shareImage(viewerContext, currentSource)
-                            }
-                            if (result.isFailure) {
-                                Toast.makeText(
-                                    viewerContext,
-                                    viewerResources.getString(R.string.ui_misc_share_failed),
-                                    Toast.LENGTH_SHORT,
-                                ).show()
-                            }
-                        }
-                    },
-                )
-                request.onEditImage?.let { onEdit ->
+                            .padding(horizontal = 15.dp, vertical = 12.dp),
+                    ) {
+                        Text(
+                            text = if (comparisonPressed && comparisonBitmap != null) {
+                                stringResource(R.string.imagegen_compare_original)
+                            } else holdLabel,
+                            color = Color.White,
+                            style = MiuixTheme.textStyles.footnote1,
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.56f))
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     ViewerActionPill(
-                        icon = Icons.Rounded.AutoFixHigh,
-                        label = stringResource(R.string.ui_misc_continue_editing),
+                        icon = Icons.Rounded.Download,
+                        label = stringResource(if (saving) R.string.ui_misc_saving else R.string.action_save),
+                        enabled = !saving,
                         onClick = {
-                            viewerHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            previewer.dismiss()
-                            onEdit(currentSource)
+                            if (saving) return@ViewerActionPill
+                            saving = true
+                            viewerScope.launch {
+                                val result = withContext(Dispatchers.IO) {
+                                    GeneratedImageStore.saveToSystemGallery(viewerContext, currentSource)
+                                }
+                                saving = false
+                                if (result.isSuccess) {
+                                    viewerHaptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                                    Toast.makeText(
+                                        viewerContext,
+                                        viewerResources.getString(R.string.ui_misc_image_saved_gallery),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                } else {
+                                    Toast.makeText(
+                                        viewerContext,
+                                        viewerResources.getString(R.string.ui_misc_save_failed_retry),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
+                            }
                         },
                     )
+                    ViewerActionPill(
+                        icon = Icons.Rounded.Share,
+                        label = stringResource(R.string.ui_misc_share),
+                        onClick = {
+                            viewerScope.launch {
+                                val result = withContext(Dispatchers.IO) {
+                                    GeneratedImageStore.shareImage(viewerContext, currentSource)
+                                }
+                                if (result.isFailure) {
+                                    Toast.makeText(
+                                        viewerContext,
+                                        viewerResources.getString(R.string.ui_misc_share_failed),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
+                            }
+                        },
+                    )
+                    request.onEditImage?.let { onEdit ->
+                        ViewerActionPill(
+                            icon = Icons.Rounded.AutoFixHigh,
+                            label = stringResource(R.string.ui_misc_continue_editing),
+                            onClick = {
+                                viewerHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                previewer.dismiss()
+                                onEdit(currentSource)
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -448,6 +519,7 @@ private fun ViewerActionPill(
 @Composable
 private fun HeroZoomableImageCanvas(
     bitmap: ImageBitmap?,
+    comparisonBitmap: () -> ImageBitmap?,
     progress: () -> Float,
     closing: Boolean,
     sourceRect: Rect?,
@@ -618,6 +690,21 @@ private fun HeroZoomableImageCanvas(
         val targetRight = targetLeft + fitW
         val targetBottom = targetTop + fitH
 
+        val original = comparisonBitmap()
+        if (original != null && p >= 0.96f) {
+            // Keep the viewport and zoom fixed; fit different source ratios without stretching.
+            val originalScale = minOf(fitW / original.width, fitH / original.height) * scale.value
+            withTransform({
+                translate(
+                    left = viewW / 2f + offsetX.value - original.width * originalScale / 2f,
+                    top = viewH / 2f + offsetY.value - original.height * originalScale / 2f,
+                )
+                scale(scaleX = originalScale, scaleY = originalScale, pivot = Offset.Zero)
+            }) {
+                drawImage(original, dstSize = IntSize(original.width, original.height), filterQuality = FilterQuality.High)
+            }
+            return@Canvas
+        }
         val src = sourceRect?.takeIf { it.width > 1f && it.height > 1f }
         if (src != null && p < 0.999f) {
             // 从缩略图的 Crop 矩形连续插值到全屏 Fit 矩形，亚像素浮点矩阵变换无抖动。

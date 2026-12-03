@@ -168,7 +168,8 @@
     <string name="imagegen_card_save_failed">保存失败，请重试</string>
     <string name="imagegen_card_action_share">分享</string>
     <string name="imagegen_card_share_failed">分享失败</string>
-    <string name="imagegen_card_action_edit">改图</string>
+    <string name="imagegen_card_action_edit">改这张</string>
+    <string name="imagegen_card_reference_image">参考图</string>
     <string name="imagegen_card_edit_loaded_hint">已载入输入框，可直接描述修改要求</string>
     <string name="imagegen_card_prompt_label">提示词</string>
     <string name="imagegen_card_image_missing">本地图片已被清理</string>
@@ -227,4 +228,13 @@
     <string name="imagegen_http_error_summary">%1$s请求失败（HTTP %2$d）：%3$s</string>
     <string name="imagegen_http_error_summary_with_code">%1$s请求失败（HTTP %2$d / %3$s）：%4$s</string>
     <string name="imagegen_deprecation_gpt_image_1">OpenAI 官方已下线 gpt-image-1，请改用 gpt-image-2.6-flare / gpt-image-2.5-flare 或 gpt-image-1.5</string>
+    <string name="imagegen_card_generate_again">再来一张</string>
+    <string name="imagegen_card_edit_prompt">修改后重跑</string>
+    <string name="imagegen_card_view_source">查看原图</string>
+    <string name="imagegen_card_outcome_unknown">结果未知</string>
+    <string name="imagegen_card_repeat_confirmation">再次提交可能产生一笔新的费用。</string>
+    <string name="imagegen_card_submit">生成</string>
+    <string name="imagegen_action_disabled_tool">生图工具已关闭</string>
+    <string name="imagegen_compare_hold">按住看原图</string>
+    <string name="imagegen_compare_original">原图</string>
 </resources>

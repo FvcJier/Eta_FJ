@@ -15,7 +15,8 @@ import io.github.mangi.eta.ui.model.SystemNoticeMessageUi
 import io.github.mangi.eta.ui.model.ThinkingMessageUi
 import io.github.mangi.eta.ui.model.ToolActivityMessageUi
 import io.github.mangi.eta.ui.model.UserMessageUi
-import io.github.mangi.eta.ui.model.contentMatches
+import io.github.mangi.eta.ui.model.matchExcerpt
+import io.github.mangi.eta.data.repository.MessageSearchHit
 
 /**
  * 将内存中的会话集合投影为侧栏摘要列表，按置顶与更新时间排序，并按（查询词, 状态引用）缓存正文检索结果。
@@ -42,7 +43,7 @@ internal class ConversationSummaryProjector(
         updatedAt: Map<String, Long>,
         pinnedIds: Set<String>,
         searchQuery: String,
-        persistedSearchMatches: Set<String>,
+        persistedSearchMatches: Map<String, List<MessageSearchHit>>,
     ): List<ConversationSummaryUi> {
         val summaries = conversationsById.entries
             .sortedWith(
@@ -108,34 +109,30 @@ internal class ConversationSummaryProjector(
         val query = searchQuery.trim()
         if (query.isBlank()) return summaries
         contentMatchCache.keys.retainAll(conversationsById.keys)
-        return summaries.filter { summary ->
-            summary.title.contains(query, ignoreCase = true) ||
-                summary.characterName?.contains(query, ignoreCase = true) == true ||
-                summary.preview.contains(query, ignoreCase = true) ||
-                summary.id in persistedSearchMatches ||
-                conversationContentMatches(conversationsById, summary.id, query)
+        return summaries.flatMap { summary ->
+            val state = conversationsById.getValue(summary.id)
+            val cached = contentMatchCache[summary.id]?.takeIf { it.query == query && it.state === state }
+                ?: ContentMatchCacheEntry(query, state, state.messages.mapNotNull { message ->
+                    message.matchExcerpt(query, noticeText)?.let { MessageSearchHit(message.id, it) }
+                }).also { contentMatchCache[summary.id] = it }
+            val persisted = persistedSearchMatches[summary.id].orEmpty()
+            val hits = if (state.isConversationLoaded) {
+                val visible = state.messages.mapTo(HashSet()) { it.id }
+                cached.matches.asReversed() + persisted.asReversed().filter { state.hasEarlierMessages && it.messageId !in visible }
+            } else {
+                (persisted.asReversed() + cached.matches).distinctBy { it.messageId }
+            }
+            if (hits.isNotEmpty()) hits.map { summary.copy(preview = it.excerpt, hitMessageId = it.messageId) }
+            else listOfNotNull(summary.takeIf {
+                it.title.contains(query, true) || it.characterName?.contains(query, true) == true || it.preview.contains(query, true)
+            })
         }
-    }
-
-    private fun conversationContentMatches(
-        conversationsById: Map<String, AgentChatHomeUiState>,
-        conversationId: String,
-        query: String,
-    ): Boolean {
-        val state = conversationsById[conversationId] ?: return false
-        val cached = contentMatchCache[conversationId]
-        if (cached != null && cached.query == query && cached.state === state) {
-            return cached.matches
-        }
-        val matches = state.contentMatches(query, noticeText)
-        contentMatchCache[conversationId] = ContentMatchCacheEntry(query, state, matches)
-        return matches
     }
 
     private data class ContentMatchCacheEntry(
         val query: String,
         val state: AgentChatHomeUiState,
-        val matches: Boolean,
+        val matches: List<MessageSearchHit>,
     )
 
     private companion object {

@@ -3,6 +3,7 @@ package io.github.mangi.eta.agent.virtualdisplay
 import android.view.Display
 import io.github.mangi.eta.agent.virtualdisplay.CanvasRoutingPolicy.CanvasTarget
 import io.github.mangi.eta.agent.virtualdisplay.CanvasRoutingPolicy.RequestedDisplay
+import io.github.mangi.eta.core.ModuleConfig
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -38,7 +39,7 @@ class CanvasRoutingPolicyTest {
     @Test
     fun systemUiAndEtaOwnPackageAlwaysStayOnMainDisplay() {
         listOf(
-            "io.github.mangi.eta",
+            ModuleConfig.ETA_PACKAGE,
             "com.android.systemui",
             "com.miui.home",
             "com.oppo.launcher",
@@ -63,7 +64,7 @@ class CanvasRoutingPolicyTest {
                 backendAvailable = true,
                 requested = RequestedDisplay.MAIN,
                 targetPackage = "com.jingdong.app.mall",
-                foregroundPackageOnMainDisplay = "io.github.mangi.eta",
+                foregroundPackageOnMainDisplay = ModuleConfig.ETA_PACKAGE,
             ),
         )
         assertEquals(
@@ -73,7 +74,7 @@ class CanvasRoutingPolicyTest {
                 backendAvailable = true,
                 requested = RequestedDisplay.AUTO,
                 targetPackage = "com.jingdong.app.mall",
-                foregroundPackageOnMainDisplay = "io.github.mangi.eta",
+                foregroundPackageOnMainDisplay = ModuleConfig.ETA_PACKAGE,
             ),
         )
         assertEquals(
@@ -83,7 +84,7 @@ class CanvasRoutingPolicyTest {
                 backendAvailable = false,
                 requested = RequestedDisplay.VIRTUAL,
                 targetPackage = "com.jingdong.app.mall",
-                foregroundPackageOnMainDisplay = "io.github.mangi.eta",
+                foregroundPackageOnMainDisplay = ModuleConfig.ETA_PACKAGE,
             ),
         )
     }

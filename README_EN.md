@@ -1,14 +1,22 @@
-# Eta
+# Eta FJ
 
 [简体中文](README.md) | **English**
 
-[![GitHub Stars](https://img.shields.io/github/stars/Mangi-11/Eta?logo=github&label=Stars&color=1677FF)](https://github.com/Mangi-11/Eta/stargazers)
-[![Total GitHub Releases downloads](https://img.shields.io/github/downloads/Mangi-11/Eta/total?logo=github&label=Downloads&color=1677FF)](https://github.com/Mangi-11/Eta/releases)
-![minSdk 34](https://img.shields.io/badge/minSdk-34-3DDC84?logo=android&logoColor=white)
-![Deep integrations for ColorOS and HyperOS](https://img.shields.io/badge/ROM%20Integrations-ColorOS%20%26%20HyperOS-1677FF)
-[![GPL-3.0 License](https://img.shields.io/github/license/Mangi-11/Eta?color=1677FF)](LICENSE)
+Eta FJ is an unofficial Android fork of [Mangi-11/Eta](https://github.com/Mangi-11/Eta), based on upstream commit [`33be0314`](https://github.com/Mangi-11/Eta/commit/33be0314b1cbbfdc93504b26425d48f937b9db80). It supports ARM64 devices running Android 14 or later.
 
-<a href="https://trendshift.io/repositories/116433"><img src="https://trendshift.io/api/badge/trendshift/repositories/116433/daily?language=Kotlin" alt="Eta · Trendshift Kotlin Daily" width="250" height="55"></a>
+[Eta FJ Releases](https://github.com/FvcJier/Eta_FJ/releases) · [Build locally](#build-locally) · [Device support and permissions](docs/ROOTLESS_SUPPORT.md)
+
+## Changes in this fork
+
+- **Chat attachments** · Select and reorder recent photos, take a photo, or attach files, folders, and paths.
+- **Multi-image messages** · Swipe through an image stack or expand it in place.
+- **Image search** · Wikimedia Commons and Pixiv sources, with stacked previews and source links.
+- **Image generation** · Edit the selected image, revise a prompt and rerun it, or compare with the original full-screen.
+- **Conversations** · Jump to matching messages from history search and see stats in an improved popover.
+- **Models and providers** · Batch model benchmarks, connection diagnostics, and balance lookup for USA Zero and Yuanheng.
+- **Separate installation** · Install Eta FJ alongside upstream Eta.
+
+## Upstream features
 
 **A system-level AI assistant and mobile agent for Android in the LLM era.**
 
@@ -22,8 +30,6 @@ Benchmarked against built-in OEM system assistants, Eta integrates deeply with A
 - **Full Agent Runtime & extensions**: implements its own Agent Runtime and Agent Loop, with parallel Subagents, scheduled tasks, a mobile PTY terminal & Linux environment, AI image generation, long-term memory, Skills, MCP, and Tavern character companionship.
 
 Bring your own **API key (BYOK)** or sign in with a **Codex (ChatGPT) / Grok subscription**—you choose the model. Requires **Android 14+** across phone brands, with core features available without root; Root and LSPosed unlock the background virtual display, deep personal context, and ROM entry points.
-
-[Download APK](https://github.com/Mangi-11/Eta/releases) · [Use Cases](#what-you-can-ask-eta) · [Capabilities](#core-capabilities) · [Permissions](#permissions--device-support) · [Getting Started](#getting-started) · [Why I Built Eta](docs/WHY_ETA_EN.md)
 
 ## What You Can Ask Eta
 
@@ -94,12 +100,16 @@ See [Device Support & Permissions](docs/ROOTLESS_SUPPORT.md) for full details.
 
 ## Getting Started
 
-1. Download and install the APK from [Releases](https://github.com/Mangi-11/Eta/releases), then open **Model providers** to configure an API key (or sign in with Codex / Grok) and add a model.
+The first public Eta FJ APK is in preparation. It will be available from [Eta FJ Releases](https://github.com/FvcJier/Eta_FJ/releases). Its package ID is `io.github.fvcjier.etafj`, so it can be installed alongside upstream Eta. Data from upstream Eta stays in that installation.
+
+1. After installing Eta FJ, open **Model providers** to configure an API key (or sign in with Codex / Grok) and add a model.
 2. Open **Permissions** to grant the permissions you need, and enable autostart and lock Eta in Recents in your system settings.
 3. *(Optional)* Open **Linux tool environment** to install a Linux distribution and common tools.
 4. *(Optional, for Root / LSPosed devices)* Grant Root access to Eta, activate the Eta module in LSPosed Manager, select the required scopes, and reboot your device.
 
 > **Privacy note**: Task context, images, and tool outputs are sent to your configured model provider. Raw results from sensitive and MCP tools are excluded from local chat history, and conversations support Markdown export and full backup/restore.
+
+Model providers, image search services, and third-party tools each process data independently. Use HTTPS for remote APIs. The app supports manually configured HTTP gateways, where credentials and content travel in plaintext. JSON backup files can contain API keys and should be kept private.
 
 ## Documentation
 
@@ -114,24 +124,15 @@ See [Device Support & Permissions](docs/ROOTLESS_SUPPORT.md) for full details.
 - [HyperOS System Entry](docs/HYPEROS_SYSTEM_ENTRY.md) — Power-button routing and Circle to Search on HyperOS
 - [Native Terminal Components](docs/TERMINAL_NATIVE.md) — Building bundled PTY and PRoot components
 
-## Pull Requests and Contributing
+## Build locally
 
-External pull requests are closed; only collaborator commits are accepted.
+Use JDK 25, Android SDK Platform 37.2, and the included Gradle Wrapper. Set the SDK path via `ANDROID_HOME` or a local `local.properties` file.
 
-In the AI era, handling external PRs has become harder than before: among the many AI-generated PRs, model capabilities and contributor skill levels vary widely, making it easy for AI slop to slip in. Coupled with a tedious workflow—aligning on architecture, going back and forth in discussions, and still having to review the code and test it ourselves—it is exhausting and costs far more than implementing an issue internally with AI. It is easier to just write it ourselves.
+```sh
+./gradlew :app:assembleDebug
+```
 
-For feature requests, bug reports, or contributions, feel free to share your ideas or **prompts** directly in [Issues](https://github.com/Mangi-11/Eta/issues) and issue comments so AI can read the context and implement them directly. Thank you for your understanding and support!
-
-## Star History
-
-<p align="center">
-  <a href="https://www.star-history.com/#Mangi-11/Eta&amp;Date">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=Mangi-11/Eta&amp;type=Date&amp;theme=dark">
-      <img src="https://api.star-history.com/svg?repos=Mangi-11/Eta&amp;type=Date" alt="Eta Star History" width="800">
-    </picture>
-  </a>
-</p>
+On Windows, run `gradlew.bat :app:assembleDebug`. The debug APK is written to `app/build/outputs/apk/debug/`. CI runs `:app:testDebugUnitTest` and `:app:lintDebug` on Linux. Some tests rely on POSIX tools and file permissions.
 
 ## References and Acknowledgements
 
@@ -144,6 +145,6 @@ For feature requests, bug reports, or contributions, feel free to share your ide
 
 Copyright © 2026 [蛮吉 (Mangi-11)](https://github.com/Mangi-11)
 
-This project is open source under GPL-3.0; see [LICENSE](LICENSE) for details.
+This project is distributed under GPL-3.0. See [LICENSE](LICENSE) and the [third-party notices](docs/THIRD_PARTY_NOTICES.md).
 
 <sub>Community: <a href="https://linux.do">LINUX DO</a></sub>

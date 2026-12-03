@@ -27,12 +27,15 @@ import io.github.mangi.eta.agent.model.provider.ProviderReasoning
 import io.github.mangi.eta.agent.model.provider.ProviderRequest
 import io.github.mangi.eta.agent.model.provider.ProviderRequestHeaders
 import io.github.mangi.eta.agent.model.provider.ProviderRequestPurpose
+import io.github.mangi.eta.agent.model.provider.MODEL_SPEED_TEST_OUTPUT_LIMIT
+import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.agent.model.provider.ProviderResponse
 import io.github.mangi.eta.agent.model.provider.ProviderUrls
 import io.github.mangi.eta.agent.model.provider.RequestBodyMerge
 import io.github.mangi.eta.agent.model.provider.readProviderSse
 
 internal object OpenAiChatCompletionsProvider : AgentProviderClient {
+    private const val SPEED_TEST_TEXT_OUTPUT_LIMIT = 96
     private const val MAX_ERROR_CHARS = 600
     private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
     private val COMPACTION_FORBIDDEN_FIELDS = setOf(
@@ -109,12 +112,21 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
             authMode = config.authMode,
             request = httpRequest,
             controller = runController,
+            retryUnauthorized = request.purpose != ProviderRequestPurpose.MODEL_SPEED_TEST,
         ) { response ->
             onEvent(ProviderEvent.ResponseHeaders(response.code))
             if (!response.isSuccessful) {
                 throw AgentModelFailure.http(response.code, response.peekBody(16_384).string())
             }
-            val assistantMessage = readStreamingAssistantMessage(
+            val assistantMessage = if (request.purpose == ProviderRequestPurpose.MODEL_SPEED_TEST &&
+                response.body.contentType()?.subtype == "json"
+            ) {
+                val json = JSONObject(response.peekBody(65_536).string())
+                val choice = json.optJSONArray("choices")?.optJSONObject(0)
+                parseUsage(json)?.let { onEvent(ProviderEvent.Usage(it)) }
+                JSONObject().put("content", choice?.optJSONObject("message")?.optString("content").orEmpty())
+                    .put("finish_reason", choice?.optString("finish_reason").orEmpty())
+            } else readStreamingAssistantMessage(
                 response.body.byteStream(), runController, existingToolCallIds, onEvent,
             )
             onEvent(ProviderEvent.Completed(assistantMessage.optString("finish_reason").ifBlank { null }))
@@ -167,7 +179,23 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
                 }
                 mergeExtraBody(request, config.extraBodyJson)
                 RequestBodyMerge.mergeCustomBody(request, config.customBody)
-                ProviderReasoning.applyOpenAiCompatibleRequest(request, config)
+                // Aggregators may advertise only High even though DeepSeek V4 has a non-thinking mode.
+                val isDeepSeekSpeedTest = purpose == ProviderRequestPurpose.MODEL_SPEED_TEST &&
+                    ProviderReasoning.isDeepSeekV4Model(config.model)
+                if (isDeepSeekSpeedTest) {
+                    ProviderReasoning.disableDeepSeekThinking(request)
+                } else {
+                    ProviderReasoning.applyOpenAiCompatibleRequest(request, config)
+                }
+                if (purpose == ProviderRequestPurpose.MODEL_SPEED_TEST) {
+                    request.remove("tools")
+                    request.remove("tool_choice")
+                    val limitField = if (sourceType == ProviderSourceTypes.OPENAI) "max_completion_tokens" else "max_tokens"
+                    val limit = if (isDeepSeekSpeedTest || config.effectiveReasoningEffort == ReasoningEffort.OFF) {
+                        SPEED_TEST_TEXT_OUTPUT_LIMIT
+                    } else MODEL_SPEED_TEST_OUTPUT_LIMIT
+                    request.put(limitField, limit)
+                }
             }
     }
 

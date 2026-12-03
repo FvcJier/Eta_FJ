@@ -67,6 +67,7 @@ import io.github.mangi.eta.agent.accessibility.AgentAccessibilityService
 import io.github.mangi.eta.agent.voice.AssistantRoleHelper
 import io.github.mangi.eta.config.PowerAssistantTarget
 import io.github.mangi.eta.config.Prefs
+import io.github.mangi.eta.agent.web.PixivSearch
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.model.enabledModel
 import io.github.mangi.eta.data.provider.BuiltinProviders
@@ -74,6 +75,7 @@ import io.github.mangi.eta.data.repository.ProviderRepository
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
 import io.github.mangi.eta.data.update.AppLatestRelease
 import io.github.mangi.eta.data.update.AppUpdateChecker
+import io.github.mangi.eta.data.update.EtaForkRepository
 import io.github.mangi.eta.ui.state.EnhancementSettingsHistory
 import io.github.mangi.eta.ui.components.DialogActions
 import io.github.mangi.eta.ui.components.LanguagePreference
@@ -171,7 +173,7 @@ private fun SettingsPageContent(
 
     // 关于组：版本信息与更新检查。结果对话框在列表外渲染，状态需要页面级 owner。
     val appVersionName = BuildConfig.VERSION_NAME
-    val appVersionSummary = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
+    val appVersionSummary = stringResource(R.string.ui_about_fork_version, appVersionName, BuildConfig.VERSION_CODE.toString())
     val openUrl: (String) -> Unit = { url ->
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
     }
@@ -591,6 +593,7 @@ private fun SettingsPageContent(
                     startAction = { SettingsIcon(Icons.Rounded.Image) },
                     onClick = { onNavigate(AppRoute.ImageGenSettings) },
                 )
+                PixivSearchPreference(context, agentPrefs)
                 SwitchPref(
                     context = context,
                     prefs = agentPrefs,
@@ -773,36 +776,54 @@ private fun SettingsPageContent(
                     summary = appVersionSummary,
                     startAction = { SettingsIcon(Icons.Rounded.Info) },
                 )
-                ArrowPreference(
-                    title = stringResource(R.string.ui_about_update_title),
-                    summary = if (checkingUpdate) {
-                        stringResource(R.string.ui_about_update_checking)
-                    } else {
-                        null
-                    },
-                    startAction = {
-                        SettingsIcon(
-                            icon = Icons.Rounded.SystemUpdate,
-                            enabled = !checkingUpdate,
-                        )
-                    },
-                    enabled = !checkingUpdate,
-                    onClick = checkForUpdate,
-                )
-                ArrowPreference(
-                    title = stringResource(R.string.ui_about_feedback_title),
-                    startAction = { SettingsIcon(Icons.Rounded.BugReport) },
-                    onClick = { openUrl("https://github.com/Mangi-11/Eta/issues") },
-                )
+                if (EtaForkRepository.UPDATE_ENABLED) {
+                    ArrowPreference(
+                        title = stringResource(R.string.ui_about_update_title),
+                        summary = if (checkingUpdate) stringResource(R.string.ui_about_update_checking) else null,
+                        startAction = { SettingsIcon(Icons.Rounded.SystemUpdate, enabled = !checkingUpdate) },
+                        enabled = !checkingUpdate,
+                        onClick = checkForUpdate,
+                    )
+                }
+                if (EtaForkRepository.ISSUES_ENABLED) {
+                    ArrowPreference(
+                        title = stringResource(R.string.ui_about_feedback_title),
+                        startAction = { SettingsIcon(Icons.Rounded.BugReport) },
+                        onClick = { openUrl(EtaForkRepository.ISSUES_URL) },
+                    )
+                }
                 ArrowPreference(
                     title = stringResource(R.string.ui_about_github_star_title),
-                    summary = stringResource(R.string.ui_about_github_star_hint),
                     startAction = { SettingsIcon(Icons.Rounded.Code) },
-                    onClick = { openUrl("https://github.com/Mangi-11/Eta") },
+                    onClick = { openUrl(EtaForkRepository.SOURCE_URL) },
                 )
             }
         }
     }
+}
+
+@Composable
+private fun PixivSearchPreference(context: Context, prefs: SharedPreferences?) {
+    var checked by remember(prefs) { mutableStateOf(Prefs.isToolEnabled(PixivSearch.TOOL_NAME, prefs)) }
+    DisposableEffect(prefs) {
+        if (prefs == null) return@DisposableEffect onDispose {}
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { changed, key ->
+            if (key == Prefs.Keys.AGENT_DISABLED_TOOLS_JSON) checked = Prefs.isToolEnabled(PixivSearch.TOOL_NAME, changed)
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    SwitchPreference(
+        title = stringResource(R.string.pixiv_search_title),
+        summary = stringResource(R.string.pixiv_search_proxy_hint),
+        checked = checked,
+        enabled = prefs != null,
+        startAction = { SettingsIcon(Icons.Rounded.TravelExplore, enabled = prefs != null) },
+        onCheckedChange = { enabled ->
+            if (Prefs.setToolEnabled(PixivSearch.TOOL_NAME, enabled)) checked = enabled
+            else Toast.makeText(context, R.string.settings_write_failed, Toast.LENGTH_SHORT).show()
+        },
+    )
 }
 
 @Composable

@@ -3,8 +3,10 @@ package io.github.mangi.eta.ui.components.chat
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
@@ -17,6 +19,10 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -47,6 +53,7 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Stop
@@ -57,11 +64,14 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -73,6 +83,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
@@ -102,20 +113,13 @@ import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.glass.GlassPopupSizing
 import top.yukonga.miuix.kmp.glass.GlassTransformPopup
-import top.yukonga.miuix.kmp.glass.glassPanel
 import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPress
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.glass.Close
-import top.yukonga.miuix.kmp.material.GlassDefaults
-import top.yukonga.miuix.kmp.material.GlassEdgeStrokes
-import top.yukonga.miuix.kmp.material.GlassMaterials
-import top.yukonga.miuix.kmp.material.GlassShadows
 import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
-import top.yukonga.miuix.kmp.squircle.squircleBorder
-import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import io.github.mangi.eta.ui.components.LocalChatImagePreviewer
 import io.github.mangi.eta.ui.components.LocalRoleplayChat
@@ -123,6 +127,7 @@ import io.github.mangi.eta.ui.components.StatusError
 import io.github.mangi.eta.ui.components.TopLayer
 import io.github.mangi.eta.ui.components.color
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
+import io.github.mangi.eta.ui.components.chatGlassPanel
 import io.github.mangi.eta.ui.components.label
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -130,6 +135,7 @@ import androidx.compose.runtime.setValue
 private val SendButtonVisualSize = ChatInputActionIconSize
 private val SendIconSize = 16.dp
 private val StopIconSize = 10.dp
+private val PendingImageCornerRadius = 10.dp
 
 /**
  * Agent 输入器始终保持同一空间结构，聚焦、输入和执行过程只改变状态，不搬动操作入口。
@@ -162,6 +168,7 @@ internal fun AgentChatInputBar(
     onRemoveQueuedMessage: (String) -> Unit = {},
     onStop: () -> Unit,
     onAttachImage: (String) -> Unit,
+    onMoveImage: (String, String) -> Unit,
     onRemoveImage: (String) -> Unit,
     onAttachFiles: (List<String>) -> Unit,
     onAttachFolder: (String) -> Unit,
@@ -172,7 +179,9 @@ internal fun AgentChatInputBar(
     modifier: Modifier = Modifier,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
     val hapticFeedback = LocalHapticFeedback.current
+    var attachmentTrayOpen by rememberSaveable { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
     val textFieldState = rememberTextFieldState(initialText = input)
     val speechSettings by remember { SpeechSettingsRepository.settingsFlow() }.collectAsStateWithLifecycle(initialValue = null)
@@ -192,6 +201,7 @@ internal fun AgentChatInputBar(
                 }
                 textFieldState.text.toString().trim()
             }
+            attachmentTrayOpen = false
             textFieldState.clearText()
             onSubmit(toSubmit)
         },
@@ -212,6 +222,9 @@ internal fun AgentChatInputBar(
         if (!isHoldingSpeech) holdCancelling = false
     }
     LaunchedEffect(isEditingMessage, recognitionEnabled) { dictation.cancel() }
+    LaunchedEffect(isEditingMessage) {
+        if (isEditingMessage) attachmentTrayOpen = false
+    }
     var wasEditingMessage by remember { mutableStateOf(isEditingMessage) }
     var syncedVersion by remember { mutableIntStateOf(inputSyncVersion) }
     val canSend = textFieldState.text.isNotBlank() ||
@@ -301,8 +314,9 @@ internal fun AgentChatInputBar(
         ) {
             PendingImageStrip(
                 images = pendingImages,
+                onMoveImage = onMoveImage,
                 onRemoveImage = onRemoveImage,
-                modifier = Modifier.padding(bottom = 8.dp),
+                modifier = Modifier.padding(bottom = 5.dp),
             )
         }
 
@@ -327,11 +341,6 @@ internal fun AgentChatInputBar(
         }
 
         val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
-        val inputBg = if (!isDark && MiuixTheme.colorScheme.surfaceContainer == MiuixTheme.colorScheme.surface) {
-            Color(0xFFF5F6F8)
-        } else {
-            MiuixTheme.colorScheme.surfaceContainer
-        }
         val defaultInputBorderColor = MiuixTheme.colorScheme.outline.copy(alpha = 0.5f)
         val inputBorderColor by animateColorAsState(
             targetValue = when {
@@ -359,28 +368,11 @@ internal fun AgentChatInputBar(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .glassPanel(
+                    .chatGlassPanel(
                         backdrop = glassBackdrop,
-                        shape = inputShape,
-                        style = GlassDefaults.style(isDark),
-                        material = GlassMaterials.puredThinGlass(isDark),
-                        stroke = GlassEdgeStrokes.forTheme(
-                            isDark = isDark,
-                            light = GlassEdgeStrokes.SmallLight,
-                            dark = GlassEdgeStrokes.SmallDark,
-                        ),
-                        shadow = GlassShadows.Regular,
-                        shading = false,
-                        fallback = Modifier
-                            .squircleSurface(
-                                color = inputBg,
-                                cornerRadius = 24.dp,
-                            )
-                            .squircleBorder(
-                                width = inputBorderWidth,
-                                color = inputBorderColor,
-                                cornerRadius = 24.dp,
-                            ),
+                        cornerRadius = 24.dp,
+                        fallbackBorderWidth = inputBorderWidth,
+                        fallbackBorderColor = inputBorderColor,
                     )
                     .then(
                         if (isHoldingSpeech && glassBackdrop != null && isRuntimeShaderSupported()) {
@@ -434,7 +426,8 @@ internal fun AgentChatInputBar(
                         state = textFieldState,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .focusRequester(focusRequester),
+                            .focusRequester(focusRequester)
+                            .onFocusChanged { if (it.isFocused) attachmentTrayOpen = false },
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
                         textStyle = inputTextStyle.copy(color = MiuixTheme.colorScheme.onSurface),
                         cursorBrush = SolidColor(MiuixTheme.colorScheme.primary),
@@ -463,14 +456,32 @@ internal fun AgentChatInputBar(
                                 )
                             }
                         } else {
-                            AgentAttachmentPickerButton(
-                                glassBackdrop = glassBackdrop,
-                                inputContainerTopPx = inputContainerTopPx,
-                                onAttachImage = onAttachImage,
-                                onAttachFiles = onAttachFiles,
-                                onAttachFolder = onAttachFolder,
-                                onAttachFilePath = onAttachFilePath,
-                            )
+                            IconButton(
+                                onClick = {
+                                    val opening = !attachmentTrayOpen
+                                    if (opening) {
+                                        focusManager.clearFocus()
+                                        keyboard?.hide()
+                                    }
+                                    attachmentTrayOpen = opening
+                                },
+                                minWidth = ChatInputActionSize,
+                                minHeight = ChatInputActionSize,
+                            ) {
+                                val rotation by animateFloatAsState(
+                                    targetValue = if (attachmentTrayOpen) 45f else 0f,
+                                    animationSpec = spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMedium),
+                                    label = "attachment_toggle",
+                                )
+                                Icon(
+                                    imageVector = Icons.Rounded.Add,
+                                    contentDescription = stringResource(
+                                        if (attachmentTrayOpen) R.string.action_close else R.string.ui_add_attachment_dba9e8,
+                                    ),
+                                    modifier = Modifier.size(23.dp).graphicsLayer { rotationZ = rotation },
+                                    tint = if (attachmentTrayOpen) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+                                )
+                            }
 
                             Spacer(modifier = Modifier.width(2.dp))
 
@@ -510,6 +521,7 @@ internal fun AgentChatInputBar(
                         val showStreamingSend = isStreaming && !isCompacting && canSend
                         val submitCurrentDraft: (Boolean) -> Unit = { interrupt ->
                             if (canSend) {
+                                attachmentTrayOpen = false
                                 dictation.cancel()
                                 val submittedText = textFieldState.text.toString()
                                 textFieldState.clearText()
@@ -626,6 +638,17 @@ internal fun AgentChatInputBar(
                 }
             }
         }
+        ChatAttachmentTray(
+            visible = attachmentTrayOpen && !isEditingMessage,
+            pendingImages = pendingImages,
+            glassBackdrop = glassBackdrop,
+            onDismiss = { attachmentTrayOpen = false },
+            onAttachImage = onAttachImage,
+            onRemoveImage = onRemoveImage,
+            onAttachFiles = onAttachFiles,
+            onAttachFolder = onAttachFolder,
+            onAttachFilePath = onAttachFilePath,
+        )
     }
 
 }
@@ -819,12 +842,24 @@ private fun ThinkingEffortChip(
 @Composable
 private fun PendingImageStrip(
     images: List<PendingImageUi>,
+    onMoveImage: (String, String) -> Unit,
     onRemoveImage: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
+    val thumbnailShape = remember { RoundedCornerShape(PendingImageCornerRadius) }
     val imagePreviewer = LocalChatImagePreviewer.current
     val itemBounds = remember { HashMap<String, Rect>() }
+    var draggingId by remember { mutableStateOf<String?>(null) }
+    var dragDistance by remember { mutableFloatStateOf(0f) }
+    var targetId by remember { mutableStateOf<String?>(null) }
+    val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
+    val tileStep = with(androidx.compose.ui.platform.LocalDensity.current) { 44.dp.roundToPx() + 5.dp.roundToPx() }
+    val direction = if (layoutDirection == LayoutDirection.Rtl) -1 else 1
+    val from = images.indexOfFirst { it.id == draggingId }
+    val to = images.indexOfFirst { it.id == targetId }
+    val moveImage by rememberUpdatedState(onMoveImage)
+    val haptic = LocalHapticFeedback.current
     var previousCount by remember { mutableIntStateOf(images.size) }
     LaunchedEffect(images.size) {
         if (images.size > previousCount && images.isNotEmpty()) {
@@ -835,37 +870,102 @@ private fun PendingImageStrip(
     LazyRow(
         state = listState,
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         itemsIndexed(
             items = images,
             key = { _, item -> item.id },
         ) { index, image ->
+            val previewIndex = when {
+                from < 0 || to < 0 -> index
+                index == from -> to
+                from < index && index <= to -> index - 1
+                to <= index && index < from -> index + 1
+                else -> index
+            }
+            val isDragging = draggingId == image.id
+            // Animate absolute slots so a drop can change the layout index without jumping.
+            val animatedSlot = remember(tileStep, direction) { Animatable(index * tileStep * direction.toFloat()) }
+            var releasedSlot by remember { mutableStateOf<Float?>(null) }
+            val lift by animateFloatAsState(
+                targetValue = if (isDragging) 1.08f else 1f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+                label = "attachment lift",
+            )
+            LaunchedEffect(previewIndex, tileStep, direction, isDragging) {
+                if (!isDragging) {
+                    releasedSlot?.let { animatedSlot.snapTo(it) }
+                    releasedSlot = null
+                    animatedSlot.animateTo(
+                        previewIndex * tileStep * direction.toFloat(),
+                        spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+                    )
+                }
+            }
             Box(
                 modifier = Modifier
-                    .animateItem(
-                        fadeInSpec = null,
-                        placementSpec = spring(
-                            dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = Spring.StiffnessMediumLow,
-                        ),
-                        fadeOutSpec = tween(durationMillis = 120),
-                    )
+                    .animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = tween(120))
+                    .zIndex(if (isDragging || lift > 1.01f) 1f else 0f)
+                    .pointerInput(images.size > 1, image.id, listState, tileStep, direction) {
+                        if (images.size < 2) return@pointerInput
+                        var originSlot = 0f
+                        fun finishDrag(commit: Boolean) {
+                            if (draggingId != image.id) return
+                            releasedSlot = originSlot + dragDistance
+                            val destination = targetId
+                            if (commit && destination != null && destination != image.id) moveImage(image.id, destination)
+                            draggingId = null
+                            targetId = null
+                        }
+                        try {
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = {
+                                    val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == image.id }
+                                    if (item != null) {
+                                        originSlot = item.index * tileStep * direction.toFloat()
+                                        dragDistance = (releasedSlot ?: animatedSlot.value) - originSlot
+                                        releasedSlot = null
+                                        draggingId = image.id
+                                        targetId = image.id
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    }
+                                },
+                                onDragEnd = { finishDrag(commit = true) },
+                                onDragCancel = { finishDrag(commit = false) },
+                            ) { change, delta ->
+                                if (draggingId == image.id) {
+                                    dragDistance += delta.x
+                                    val logicalSlot = (originSlot + dragDistance) * direction
+                                    targetId = listState.layoutInfo.visibleItemsInfo.minByOrNull {
+                                        kotlin.math.abs(it.index * tileStep - logicalSlot)
+                                    }?.key as? String
+                                    change.consume()
+                                }
+                            }
+                        } finally {
+                            finishDrag(commit = false)
+                        }
+                    }
                     .attachmentItemEntrance()
-                    .size(64.dp)
+                    .size(44.dp)
                     .onGloballyPositioned { coords ->
                         if (coords.isAttached) itemBounds[image.id] = coords.boundsInWindow()
                     }
                     .graphicsLayer {
+                        translationX = if (isDragging) dragDistance else {
+                            (releasedSlot ?: animatedSlot.value) - index * tileStep * direction
+                        }
+                        scaleX = lift
+                        scaleY = lift
                         alpha = if (imagePreviewer?.isPresenting(PendingImagesGroupKey, index) == true) 0f else 1f
                     }
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(thumbnailShape)
                     .background(MiuixTheme.colorScheme.surfaceContainer)
                     .border(
-                        width = 0.5.dp,
-                        color = MiuixTheme.colorScheme.outline.copy(alpha = 0.55f),
-                        shape = RoundedCornerShape(12.dp),
+                        width = if (targetId == image.id) 2.dp else 0.5.dp,
+                        color = if (targetId == image.id) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.outline.copy(alpha = 0.55f),
+                        shape = thumbnailShape,
                     )
                     .then(
                         if (imagePreviewer != null) {
@@ -875,7 +975,7 @@ private fun PendingImageStrip(
                                     initialIndex = index,
                                     groupKey = PendingImagesGroupKey,
                                     sourceBoundsProvider = { page -> images.getOrNull(page)?.let { itemBounds[it.id] } },
-                                    sourceCornerRadius = 12.dp,
+                                    sourceCornerRadius = PendingImageCornerRadius,
                                 )
                             }
                         } else {
@@ -883,7 +983,7 @@ private fun PendingImageStrip(
                         },
                     ),
             ) {
-                rememberDataUrlBitmap(image.dataUrl)?.let { bitmap ->
+                rememberChatImageBitmap(image.dataUrl, maxDimensionPx = 160)?.let { bitmap ->
                     Image(
                         bitmap = bitmap,
                         contentDescription = stringResource(R.string.chat_view_image),
@@ -891,18 +991,28 @@ private fun PendingImageStrip(
                         contentScale = ContentScale.Crop,
                     )
                 }
-                // 可见圆点保持小巧，触控区放大到右上角 32dp，避免误触缩略图。
+                if (images.size > 1) {
+                    Text(
+                        text = (previewIndex + 1).toString(),
+                        modifier = Modifier.align(Alignment.BottomStart).padding(2.dp)
+                            .background(Color.Black.copy(alpha = 0.72f), CircleShape).padding(horizontal = 4.dp),
+                        fontSize = 10.sp,
+                        lineHeight = 13.sp,
+                        color = Color.White,
+                    )
+                }
+                // Keep the middle of the thumbnail available for the full-screen preview.
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .size(32.dp)
-                        .clickable(interactionSource = null, indication = null) { onRemoveImage(image.id) },
+                        .size(22.dp)
+                        .clickable(interactionSource = null, indication = null, role = Role.Button) { onRemoveImage(image.id) },
                     contentAlignment = Alignment.TopEnd,
                 ) {
                     Box(
                         modifier = Modifier
-                            .padding(4.dp)
-                            .size(18.dp)
+                            .padding(2.dp)
+                            .size(16.dp)
                             .clip(CircleShape)
                             .background(Color.Black.copy(alpha = 0.58f)),
                         contentAlignment = Alignment.Center,

@@ -27,11 +27,24 @@ internal class ImageGenToolExecutor(
     private val sessionKey: String,
     private val currentTurnUserImages: () -> List<AgentModelClient.ModelImage>,
     private val runController: AgentRunController,
+    private val resolveConfig: () -> ImageGenRuntimeConfig = {
+        runBlocking { ImageGenSettingsRepository.resolveRuntimeConfig(context.applicationContext) }
+    },
+    private val generateImages: (ImageGenRuntimeConfig, ImageGenRequest, AgentRunController) -> List<ImageGenOutputImage> =
+        { config, request, controller -> ImageGenClient.generate(config, request, controller) },
 ) {
     private val appContext = context.applicationContext
+    private var outcomeUnknown = false
 
-    fun execute(call: AgentModelClient.ToolCall): AgentModelClient.ToolResult {
+    @Synchronized
+    fun execute(
+        call: AgentModelClient.ToolCall,
+        action: ImageGenAction? = null,
+    ): AgentModelClient.ToolResult {
         runController.throwIfCancelled()
+        if (outcomeUnknown) {
+            return failure("IMAGE_GEN_RESULT_UNKNOWN", "上一次生图结果未知。本轮不再重复提交，请由用户确认是否重新生成。")
+        }
         val args = runCatching { JSONObject(call.argumentsJson) }.getOrElse {
             return failure("INVALID_ARGUMENTS", "生图工具参数不是合法的 JSON")
         }
@@ -42,12 +55,26 @@ internal class ImageGenToolExecutor(
         val requestedRatio = ImageGenAspectRatio.fromWireValue(args.optString("aspect_ratio"))
         val requestedCount = args.optInt("count", 1).coerceIn(1, 4)
 
-        val config = runBlocking { ImageGenSettingsRepository.resolveRuntimeConfig(appContext) }
+        val activeConfig = resolveConfig()
+        val profile = action?.profile
+        val config = profile?.let {
+            activeConfig.copy(openAiQuality = it.quality, watermark = it.watermark, promptExtend = it.promptExtend)
+        } ?: activeConfig
+        var payload = GeneratedImageActivityPayload(
+            prompt = prompt.take(600),
+            model = config.model,
+            backend = config.backend.wireValue,
+            requestedCount = requestedCount,
+            repeatAction = action,
+        )
         if (!config.enabled) {
-            return failure("IMAGE_GEN_DISABLED", "AI 生图功能尚未启用，请前往「设置 → AI 生图」开启")
+            return failure("IMAGE_GEN_DISABLED", "AI 生图功能尚未启用，请前往「设置 → AI 生图」开启", payload)
         }
         if (config.apiKey.isBlank()) {
-            return failure("IMAGE_GEN_MISSING_API_KEY", "AI 生图尚未配置 API Key，请前往「设置 → AI 生图」填写或关联已有服务商")
+            return failure("IMAGE_GEN_MISSING_API_KEY", "AI 生图尚未配置 API Key，请前往「设置 → AI 生图」填写或关联已有服务商", payload)
+        }
+        if (profile != null && !profile.matches(activeConfig)) {
+            return failure("IMAGE_GEN_PROFILE_CHANGED", "生图服务或模型已变更，请在「设置 → AI 生图」切回原配置后再试", payload)
         }
 
         val capability = config.capability
@@ -56,40 +83,46 @@ internal class ImageGenToolExecutor(
             ?.let(ImageGenResolution::fromWireValue)
             ?: config.effectiveDefaultResolution
         val resolution = capability.clampResolution(rawResolution)
-        val aspectRatio = if (requestedRatio == ImageGenAspectRatio.AUTO) config.defaultAspectRatio else requestedRatio
+        val aspectRatio = when {
+            action?.aspectRatio != null -> action.aspectRatio
+            requestedRatio == ImageGenAspectRatio.AUTO -> config.effectiveDefaultAspectRatio
+            else -> ImageGenSizeMapper.canonicalAspectRatio(config.backend, config.model, requestedRatio)
+        }
 
         val rawRefs = args.optJSONArray("reference_images")
+        val managedIds = mutableListOf<String>()
+        payload = payload.copy(
+            aspectRatio = aspectRatio.wireValue,
+            resolution = resolution.wireValue,
+            referenceCount = rawRefs?.length() ?: 0,
+        )
         val refList = try {
-            resolveReferenceImages(rawRefs, capability)
+            resolveReferenceImages(rawRefs, capability, managedIds)
         } catch (error: ImageGenException) {
-            return failure(
-                code = error.code,
-                message = error.message,
-                payload = GeneratedImageActivityPayload(
-                    prompt = prompt.take(600),
-                    aspectRatio = aspectRatio.wireValue,
-                    resolution = resolution.wireValue,
-                    model = config.model,
-                    backend = config.backend.wireValue,
-                    requestedCount = requestedCount,
-                    referenceCount = rawRefs?.length() ?: 0,
-                    errorMessage = error.message,
-                ),
-            )
+            return failure(error.code, error.message, payload)
         }
+        val repeatAction = if (prompt.length <= ImageGenAction.MAX_PROMPT_CHARS && managedIds.size == refList.size) {
+            ImageGenAction(prompt, aspectRatio, resolution, managedIds.toList(), ImageGenAction.Profile.from(config))
+        } else null
+        payload = payload.copy(
+            referenceCount = refList.size,
+            repeatAction = repeatAction,
+            sourceImageIds = managedIds.toList(),
+        )
 
         return try {
             runController.throwIfCancelled()
-            val generated = ImageGenClient.generate(
-                config = config,
-                request = ImageGenRequest(
+            val generated = generateImages(
+                config,
+                ImageGenRequest(
                     prompt = prompt,
                     aspectRatio = aspectRatio,
                     resolution = resolution,
                     count = requestedCount,
                     referenceImages = refList,
+                    useDefaultAspectRatio = false,
                 ),
-                runController = runController,
+                runController,
             )
             runController.throwIfCancelled()
             val savedRecords = GeneratedImageStore.saveGeneratedImagesBatch(
@@ -106,14 +139,7 @@ internal class ImageGenToolExecutor(
                 sessionKey = sessionKey,
                 beforeCommit = { runController.throwIfCancelled() },
             )
-            val payload = GeneratedImageActivityPayload(
-                prompt = prompt.take(600),
-                aspectRatio = aspectRatio.wireValue,
-                resolution = resolution.wireValue,
-                model = config.model,
-                backend = config.backend.wireValue,
-                requestedCount = requestedCount,
-                referenceCount = refList.size,
+            val completedPayload = payload.copy(
                 images = savedRecords.map { rec ->
                     GeneratedImageActivityPayload.GeneratedImageItem(
                         id = rec.id,
@@ -144,48 +170,34 @@ internal class ImageGenToolExecutor(
                 .toString()
             AgentModelClient.ToolResult(
                 content = resultJson,
-                command = payload.encode(),
+                command = completedPayload.encode(),
             )
         } catch (error: ImageGenException) {
             AndroidAgentLogger.warn("generate_image failed: code=${error.code}, http=${error.httpCode}")
-            failure(
-                code = error.code,
-                message = error.message,
-                payload = GeneratedImageActivityPayload(
-                    prompt = prompt.take(600),
-                    aspectRatio = aspectRatio.wireValue,
-                    resolution = resolution.wireValue,
-                    model = config.model,
-                    backend = config.backend.wireValue,
-                    requestedCount = requestedCount,
-                    referenceCount = refList.size,
-                    errorMessage = error.message,
-                ),
-            )
+            outcomeUnknown = error.code in setOf(
+                "IMAGE_GEN_NETWORK_ERROR", "IMAGE_DOWNLOAD_ERROR", "IMAGE_GEN_EMPTY_BODY", "IMAGE_GEN_EMPTY_OUTPUT",
+            ) || error.httpCode?.let { it in 500..599 } == true
+            if (outcomeUnknown) {
+                failure(
+                    "IMAGE_GEN_RESULT_UNKNOWN",
+                    "生图请求结果未知。本轮不会再次提交，请由用户决定是否重试。",
+                    payload.copy(outcomeUnknown = true),
+                )
+            } else {
+                failure(error.code, error.message, payload)
+            }
         } catch (throwable: Exception) {
             runController.throwIfCancelled()
             AndroidAgentLogger.warn("generate_image unexpected error: type=${throwable.safeLogType()}")
             val msg = "生图执行失败（${throwable.javaClass.simpleName}）"
-            failure(
-                code = "IMAGE_GEN_ERROR",
-                message = msg,
-                payload = GeneratedImageActivityPayload(
-                    prompt = prompt.take(600),
-                    aspectRatio = aspectRatio.wireValue,
-                    resolution = resolution.wireValue,
-                    model = config.model,
-                    backend = config.backend.wireValue,
-                    requestedCount = requestedCount,
-                    referenceCount = refList.size,
-                    errorMessage = msg,
-                ),
-            )
+            failure("IMAGE_GEN_ERROR", msg, payload)
         }
     }
 
     private fun resolveReferenceImages(
         array: JSONArray?,
         capability: ImageGenModelCapability,
+        managedIds: MutableList<String>,
     ): List<ImageGenInputImage> {
         if (array == null || array.length() == 0) return emptyList()
         if (!capability.supportsEdit) {
@@ -211,11 +223,14 @@ internal class ImageGenToolExecutor(
                     val record = loadLatestConversationGeneratedRecord()
                         ?: throw ImageGenException("REFERENCE_IMAGE_NOT_FOUND", "当前会话中未找到最近生成的图片，请先生成图片或指定图片 ID")
                     resolved += decodeAllowedLocalImage(record.filePath)
+                    managedIds += record.id
                 }
                 else -> {
                     val targetPath = if (raw.startsWith("img_")) {
-                        GeneratedImageStore.findById(appContext, raw)?.filePath
+                        val record = GeneratedImageStore.findById(appContext, raw)
                             ?: throw ImageGenException("REFERENCE_IMAGE_NOT_FOUND", "找不到指定的生成图片资产（$raw）")
+                        managedIds += record.id
+                        record.filePath
                     } else {
                         raw
                     }
@@ -343,7 +358,7 @@ internal class ImageGenToolExecutor(
             .put("code", code)
             .put("message", message)
             .toString(),
-        command = payload?.encode(),
+        command = payload?.copy(errorMessage = message)?.encode(),
     )
 
     companion object {

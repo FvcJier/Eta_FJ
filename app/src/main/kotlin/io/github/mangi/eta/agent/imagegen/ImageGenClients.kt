@@ -47,6 +47,7 @@ internal data class ImageGenRequest(
     val resolution: ImageGenResolution = ImageGenResolution.R_1K,
     val count: Int = 1,
     val referenceImages: List<ImageGenInputImage> = emptyList(),
+    val useDefaultAspectRatio: Boolean = true,
 )
 
 internal data class ImageGenOutputImage(
@@ -170,7 +171,9 @@ internal object ImageGenClient {
         val normalizedRequest = request.copy(
             prompt = normalizedPrompt,
             count = request.count.coerceIn(1, 4),
-            aspectRatio = if (request.aspectRatio == ImageGenAspectRatio.AUTO) config.defaultAspectRatio else request.aspectRatio,
+            aspectRatio = if (request.useDefaultAspectRatio && request.aspectRatio == ImageGenAspectRatio.AUTO) {
+                config.effectiveDefaultAspectRatio
+            } else request.aspectRatio,
             resolution = capability.clampResolution(request.resolution),
         )
         return when (config.backend) {

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="provider_balance_action">查询余额</string>
+    <string name="provider_balance_loading">正在查询余额…</string>
+    <string name="provider_balance_account">账户余额</string>
+    <string name="provider_balance_api_key">API Key 剩余额度</string>
+    <string name="provider_balance_subscription">订阅剩余额度</string>
+    <string name="provider_balance_value">%1$s · %2$s</string>
+    <string name="provider_balance_unlimited">%1$s · 不限额</string>
+    <string name="provider_balance_missing">%1$s · 暂无法获取</string>
+    <string name="provider_balance_raw_unit">%1$s 额度单位</string>
+    <string name="provider_balance_auth_error">凭据无效或没有余额查询权限。</string>
+    <string name="provider_balance_network_error">无法连接余额服务，请检查网络。</string>
+    <string name="provider_balance_response_error">无法读取服务商返回的余额。</string>
+    <string name="provider_balance_http_error">余额查询失败（HTTP %1$d）。</string>
+    <string name="provider_balance_user_id">元衡用户 ID</string>
+    <string name="provider_balance_access_token">系统访问令牌</string>
+    <string name="provider_balance_account_hint">使用元衡个人设置中的用户 ID 和系统访问令牌查询。</string>
+</resources>

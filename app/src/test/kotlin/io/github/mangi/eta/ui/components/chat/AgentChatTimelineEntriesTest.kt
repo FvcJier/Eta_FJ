@@ -3,12 +3,41 @@ package io.github.mangi.eta.ui.components.chat
 import io.github.mangi.eta.ui.model.AgentMessageUi
 import io.github.mangi.eta.ui.model.ThinkingMessageUi
 import io.github.mangi.eta.ui.model.UserMessageUi
+import io.github.mangi.eta.ui.model.ToolActivityMessageUi
+import io.github.mangi.eta.ui.model.ToolActivityStatusUi
+import io.github.mangi.eta.agent.web.PixivSearch
+import io.github.mangi.eta.agent.web.ImageSearchResult
+import io.github.mangi.eta.agent.web.ImageSearchWork
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class AgentChatTimelineEntriesTest {
+    @Test
+    fun pixivSearchesShareOneCardPerTurnAndKeepDistinctWorksInOrder() {
+        fun search(id: String, query: String, vararg works: String) = ToolActivityMessageUi(
+            id = id, toolName = PixivSearch.TOOL_NAME, status = ToolActivityStatusUi.Success,
+            argumentsSummary = query, command = ImageSearchResult(query, works = works.map {
+                ImageSearchWork(it, "Work $it", "", "https://i.pximg.net/$it.jpg", 1)
+            }).encode(),
+        )
+        val first = search("pixiv-1", "Miku", "1", "2")
+        val second = search("pixiv-2", "初音ミク", "2", "3")
+        val user = UserMessageUi("request", "Miku")
+        val thinking = ThinkingMessageUi("thinking", "More results", isStreaming = false)
+        val running = second.copy(status = ToolActivityStatusUi.Running)
+        val interim = listOf(user, first, thinking, running).toTimelineEntries()
+        val updated = listOf(user, first, thinking, second, UserMessageUi("another", "More"),
+            search("pixiv-3", "Miku", "1")).toTimelineEntries(interim)
+        val galleries = updated.filterIsInstance<AgentTimelineEntry.ImageGallery>()
+        assertEquals(listOf("pixiv-1", "pixiv-3"), galleries.map { it.key })
+        assertEquals(listOf("1", "2", "3"), imageGalleryResults(galleries[0].searches).distinctWorks().map { it.id })
+        assertEquals(listOf("1"), imageGalleryResults(galleries[1].searches).distinctWorks().map { it.id })
+        assertEquals(listOf("1", "2"), imageGalleryResults(
+            interim.filterIsInstance<AgentTimelineEntry.ImageGallery>().single().searches,
+        ).distinctWorks().map { it.id })
+    }
 
     @Test
     fun unchangedWorkProcessReusesPreviousEntry() {

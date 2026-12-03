@@ -495,7 +495,7 @@ private fun BrowserPagePreview(
             Image(
                 bitmap = image,
                 contentDescription = stringResource(R.string.tool_browser_preview),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).clip(ChatArtworkShape),
                 contentScale = ContentScale.FillWidth,
             )
         } else {

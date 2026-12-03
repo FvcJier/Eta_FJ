@@ -6,13 +6,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.ui.app.LocalGlassPageBackdrop
 import io.github.mangi.eta.ui.app.LocalGlassSceneBackdrop
 import top.yukonga.miuix.kmp.basic.TextFieldColors
@@ -21,7 +25,14 @@ import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassTextFieldDefaults
+import top.yukonga.miuix.kmp.glass.glassPanel
+import top.yukonga.miuix.kmp.material.GlassDefaults
+import top.yukonga.miuix.kmp.material.GlassEdgeStrokes
+import top.yukonga.miuix.kmp.material.GlassMaterials
+import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
+import top.yukonga.miuix.kmp.squircle.squircleBorder
+import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -37,6 +48,52 @@ internal fun rememberGlassBackdrop(
 
 internal fun Modifier.captureGlassBackdrop(backdrop: LayerBackdrop?): Modifier =
     if (backdrop == null) this else layerBackdrop(backdrop)
+
+/** Inline chat cards sit over the page color. Sampling the message layer would include the card itself. */
+@Composable
+internal fun rememberChatSurfaceBackdrop(): Backdrop {
+    val surface = MiuixTheme.colorScheme.surface
+    return remember(surface) {
+        object : Backdrop {
+            override val isCoordinatesDependent = false
+
+            override fun DrawScope.drawBackdrop(
+                density: Density,
+                coordinates: LayoutCoordinates?,
+                layerBlock: (GraphicsLayerScope.() -> Unit)?,
+                downscaleFactor: Float,
+            ) {
+                drawRect(surface)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun Modifier.chatGlassPanel(
+    backdrop: Backdrop?,
+    cornerRadius: Dp,
+    fallbackBorderWidth: Dp = 0.5.dp,
+    fallbackBorderColor: Color = MiuixTheme.colorScheme.outline.copy(alpha = 0.5f),
+): Modifier {
+    val colors = MiuixTheme.colorScheme
+    val dark = colors.surface.luminance() < 0.5f
+    val fallbackColor = if (!dark && colors.surfaceContainer == colors.surface) {
+        Color(0xFFF5F6F8)
+    } else {
+        colors.surfaceContainer
+    }
+    return glassPanel(
+        backdrop = backdrop,
+        shape = remember(cornerRadius) { GlassShape(cornerRadius) },
+        style = GlassDefaults.style(dark),
+        material = GlassMaterials.puredThinGlass(dark),
+        stroke = GlassEdgeStrokes.forTheme(dark, GlassEdgeStrokes.SmallLight, GlassEdgeStrokes.SmallDark),
+        shading = false,
+        fallback = Modifier.squircleSurface(color = fallbackColor, cornerRadius = cornerRadius)
+            .squircleBorder(fallbackBorderWidth, fallbackBorderColor, cornerRadius),
+    )
+}
 
 /**
  * 按需录制根场景的 Backdrop 代理：仅当弹窗、底部抽屉或气泡菜单实际采样时才将根容器

@@ -178,6 +178,9 @@ internal data class ImageGenRuntimeConfig(
     val effectiveDefaultResolution: ImageGenResolution
         get() = capability.clampResolution(defaultResolution)
 
+    val effectiveDefaultAspectRatio: ImageGenAspectRatio
+        get() = ImageGenSizeMapper.canonicalAspectRatio(backend, model, defaultAspectRatio)
+
     val isReady: Boolean
         get() = enabled && apiKey.isNotBlank() && model.isNotBlank() && baseUrl.isNotBlank()
 
@@ -189,6 +192,24 @@ internal data class ImageGenRuntimeConfig(
  * 各生图渠道的尺寸与比例映射规则（依据 2026 官方接口规范）。
  */
 internal object ImageGenSizeMapper {
+    fun supportedAspectRatios(backend: ImageGenBackend, model: String): List<ImageGenAspectRatio> =
+        ImageGenAspectRatio.entries.filter { canonicalAspectRatio(backend, model, it) == it }
+
+    fun canonicalAspectRatio(
+        backend: ImageGenBackend,
+        model: String,
+        ratio: ImageGenAspectRatio,
+    ): ImageGenAspectRatio {
+        if (backend != ImageGenBackend.OPENAI_COMPATIBLE || !model.startsWith("gpt-image", ignoreCase = true)) {
+            return ratio
+        }
+        return when (ratio) {
+            ImageGenAspectRatio.RATIO_16_9, ImageGenAspectRatio.RATIO_4_3 -> ImageGenAspectRatio.RATIO_3_2
+            ImageGenAspectRatio.RATIO_9_16, ImageGenAspectRatio.RATIO_3_4 -> ImageGenAspectRatio.RATIO_2_3
+            else -> ratio
+        }
+    }
+
     fun openAiSize(aspectRatio: ImageGenAspectRatio, model: String): String {
         val lower = model.trim().lowercase()
         val isGptImage = lower.startsWith("gpt-image")

@@ -1,14 +1,22 @@
-# Eta
+# Eta FJ
 
 **简体中文** | [English](README_EN.md)
 
-[![GitHub Stars](https://img.shields.io/github/stars/Mangi-11/Eta?logo=github&label=Stars&color=1677FF)](https://github.com/Mangi-11/Eta/stargazers)
-[![GitHub Releases 累计下载量](https://img.shields.io/github/downloads/Mangi-11/Eta/total?logo=github&label=Downloads&color=1677FF)](https://github.com/Mangi-11/Eta/releases)
-![minSdk 34](https://img.shields.io/badge/minSdk-34-3DDC84?logo=android&logoColor=white)
-![Deep integrations for ColorOS and HyperOS](https://img.shields.io/badge/ROM%20Integrations-ColorOS%20%26%20HyperOS-1677FF)
-[![GPL-3.0 License](https://img.shields.io/github/license/Mangi-11/Eta?color=1677FF)](LICENSE)
+Eta FJ 是 [Mangi-11/Eta](https://github.com/Mangi-11/Eta) 的非官方 Android 二改版。本分支基于上游提交 [`33be0314`](https://github.com/Mangi-11/Eta/commit/33be0314b1cbbfdc93504b26425d48f937b9db80)，支持 Android 14+ 的 ARM64 设备。
 
-<a href="https://trendshift.io/repositories/116433"><img src="https://trendshift.io/api/badge/trendshift/repositories/116433/daily?language=Kotlin" alt="Eta · Trendshift Kotlin 日榜" width="250" height="55"></a>
+[Eta FJ Releases](https://github.com/FvcJier/Eta_FJ/releases) · [本地构建](#本地构建) · [设备与权限](docs/ROOTLESS_SUPPORT.md)
+
+## 二改内容
+
+- **聊天附件**　最近图片多选、长按排序，支持拍照和添加文件、文件夹或路径。
+- **多图浏览**　聊天多图叠卡、横滑切换与原地展开。
+- **搜图**　维基共享资源和 Pixiv 图源，支持叠卡预览与查看出处。
+- **生图**　按选中结果继续改图、修改提示词后重跑、全屏对比原图。
+- **会话**　历史搜索定位到消息，改进会话统计弹层布局。
+- **模型与服务商**　一键批量测速、连接故障提示，以及 USA-零和元衡余额查询。
+- **独立安装**　Eta FJ 可与原版 Eta 并存。
+
+## 上游功能
 
 **大模型时代的 Android 系统级 AI 助手与移动设备 Agent。**
 
@@ -22,8 +30,6 @@ Eta 对标手机厂商预装的一方系统助手，围绕 Android 系统服务�
 - **完整的 Agent Runtime 与扩展**：独立实现 Agent Runtime 与 Agent Loop，内置并发 Subagent、定时任务、移动端 PTY 终端与 Linux、AI 生图、长期记忆、Skills、MCP 与酒馆角色陪伴。
 
 支持自备 **API Key（BYOK）** 及 **Codex（ChatGPT）/ Grok 订阅登录**，模型由你自由选择。支持 **Android 14+** 设备，不限品牌，基础功能免 Root；Root 与 LSPosed 可进一步解锁后台虚拟屏、深层个人上下文与系统入口增强。
-
-[下载 APK](https://github.com/Mangi-11/Eta/releases) · [使用场景](#你可以直接对-eta-说) · [核心能力](#核心能力) · [权限分层](#权限与设备支持) · [快速开始](#快速开始) · [为什么做 Eta](docs/WHY_ETA.md)
 
 ## 你可以直接对 Eta 说
 
@@ -94,12 +100,16 @@ Eta 对标手机厂商预装的一方系统助手，围绕 Android 系统服务�
 
 ## 快速开始
 
-1. 从 [Releases](https://github.com/Mangi-11/Eta/releases) 下载安装 APK，在「模型提供商」配置 API Key（或登录 Codex / Grok 订阅）并添加模型。
+Eta FJ 的首个公开 APK 正在准备中。公开后可在 [Eta FJ Releases](https://github.com/FvcJier/Eta_FJ/releases) 下载。公开版包名为 `io.github.fvcjier.etafj`，可与原版并存，原版数据不会自动迁移。
+
+1. 安装 Eta FJ 后，在「模型提供商」配置 API Key（或登录 Codex / Grok 订阅）并添加模型。
 2. 打开「权限健康」页面按需授予系统与工具权限，并在系统中为 Eta 开启自启动与后台锁定。
 3. （可选）进入「Linux 工具环境」安装发行版与常用工具。
 4. （可选，Root / LSPosed 设备）授予 Eta Root 权限，并在 LSPosed 管理器中激活 Eta 模块、勾选对应作用域后重启手机。
 
 > **隐私提示**：任务所需的上下文、图片与工具结果会发送至你配置的模型服务；敏感工具与 MCP 的原始结果不会写入本地聊天记录，并支持对话导出与整库备份迁移。
+
+模型服务、图片搜索和第三方工具各有独立的数据处理方式。请为远程 API 使用 HTTPS。应用保留手动配置 HTTP 本地网关的能力，HTTP 连接上的凭据与内容会明文传输。导出的备份为 JSON，可能包含 API Key，请妥善保管。
 
 ## 更多文档
 
@@ -112,24 +122,15 @@ Eta 对标手机厂商预装的一方系统助手，围绕 Android 系统服务�
 - [HyperOS 系统入口](docs/HYPEROS_SYSTEM_ENTRY.md)：HyperOS 电源键与一圈即搜适配说明
 - [终端原生组件](docs/TERMINAL_NATIVE.md)：PTY 与 PRoot 原生组件构建方式
 
-## 关于 PR 与贡献
+## 本地构建
 
-本项目已关闭外部 PR，只接受协作者提交。
+使用 JDK 25、Android SDK Platform 37.2 和项目自带的 Gradle Wrapper。通过 `ANDROID_HOME` 或本地 `local.properties` 指定 SDK 路径。
 
-AI 时代下，处理外部 PR 变得比以往更加困难：大量由 AI 生成的 PR 中，模型能力与提交者水平参差不齐，容易混入不少 AI slop。加上处理流程繁琐，不仅要来回沟通、对齐项目架构，还要自己 Review 代码、跑测试验证——实在太累了，成本远高于拿到 Issue 后直接在内部用 AI 实现，还不如自己写。
+```sh
+./gradlew :app:assembleDebug
+```
 
-新功能需求、问题反馈或功能贡献，欢迎直接在 [Issues](https://github.com/Mangi-11/Eta/issues) 及评论区提交你的思路或 **Prompt**，方便 AI 直接读取上下文完成实现。谢谢大家的理解与支持！
-
-## Star History
-
-<p align="center">
-  <a href="https://www.star-history.com/#Mangi-11/Eta&Date">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=Mangi-11/Eta&type=Date&theme=dark">
-      <img src="https://api.star-history.com/svg?repos=Mangi-11/Eta&type=Date" alt="Eta Star History" width="800">
-    </picture>
-  </a>
-</p>
+Windows 可运行 `gradlew.bat :app:assembleDebug`。调试 APK 输出到 `app/build/outputs/apk/debug/`。CI 在 Linux 上运行 `:app:testDebugUnitTest` 和 `:app:lintDebug`，其中部分测试依赖 POSIX 工具和文件权限。
 
 ## 参考与致谢
 
@@ -142,6 +143,6 @@ AI 时代下，处理外部 PR 变得比以往更加困难：大量由 AI 生成
 
 Copyright © 2026 [蛮吉 (Mangi-11)](https://github.com/Mangi-11)
 
-本项目基于 GPL-3.0 开源，详情请参阅 [LICENSE](LICENSE)。
+本项目按 GPL-3.0 分发。详见 [LICENSE](LICENSE) 和[第三方许可声明](docs/THIRD_PARTY_NOTICES.md)。
 
 <sub>社区：<a href="https://linux.do">LINUX DO</a></sub>

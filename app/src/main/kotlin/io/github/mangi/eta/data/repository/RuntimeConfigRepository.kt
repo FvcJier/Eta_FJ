@@ -262,6 +262,20 @@ internal object RuntimeConfigRepository {
         return currentRuntimeConfig()
     }
 
+    /** 只读解析快捷指令的模型：不修复设置、不合并内置服务商，选择失效时不回落。 */
+    suspend fun readOnlyRuntimeConfigFor(modelId: String?): AgentModelClient.ModelConfig? {
+        val (provider, selectedModelId) = if (modelId != null) {
+            ProviderRepository.providerByModelId(modelId) to modelId
+        } else {
+            val settings = SettingsDataStore.settings()
+            val selectedModelId = settings.selectedModelId ?: return null
+            settings.selectedProviderId?.let { ProviderRepository.providerById(it) } to selectedModelId
+        }
+        if (provider == null || !provider.isEnabled) return null
+        val model = provider.models.firstOrNull { it.id == selectedModelId && it.isEnabled } ?: return null
+        return buildRuntimeConfig(provider, model)
+    }
+
     suspend fun oauthRuntimeConfigFor(
         providerId: String,
         authMode: String,

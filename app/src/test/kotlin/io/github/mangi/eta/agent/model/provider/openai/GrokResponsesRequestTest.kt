@@ -131,7 +131,12 @@ class GrokResponsesRequestTest {
                 assertFalse(purpose.name, body.has("tools"))
                 assertFalse(purpose.name, body.has("tool_choice"))
             }
-            assertEquals("系统约束", body.getString("instructions"))
+            if (purpose == ProviderRequestPurpose.MODEL_SPEED_TEST) {
+                assertEquals("", body.getString("instructions"))
+                assertEquals(256, body.getInt("max_output_tokens"))
+            } else {
+                assertEquals("系统约束", body.getString("instructions"))
+            }
             assertEquals("测试请求", body.getJSONArray("input").getJSONObject(0).getString("content"))
             assertTrue(body.getJSONArray("include").strings().contains("reasoning.encrypted_content"))
         }

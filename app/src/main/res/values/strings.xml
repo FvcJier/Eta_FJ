@@ -392,7 +392,7 @@
   <string name="ui_add_attachment_dba9e8">Add attachment</string>
   <string name="ui_clear_all_memory_a43bd3">Clear all memory?</string>
   <string name="ui_about_github_star_title">Source Code</string>
-  <string name="ui_about_github_star_hint">If Eta helps you, please star it on GitHub — it means a lot to us</string>
+  <string name="ui_about_fork_version">%1$s (%2$s) · Eta FJ fork</string>
   <string name="ui_about_version_title">Version</string>
   <string name="ui_about_update_title">Check for updates</string>
   <string name="ui_about_update_checking">Checking…</string>
@@ -534,6 +534,7 @@
   <string name="state_unable_to_read_skills_599082">Unable to read skills</string>
   <string name="state_unable_to_read_skill_pack_a53563">Unable to read skill pack</string>
   <string name="state_accessibility_permissions_f80103">Accessibility permissions</string>
+  <string name="accessibility_enabled_not_connected">Enabled but not connected. If it stays disconnected, turn Eta off and back on in system Accessibility settings.</string>
   <string name="state_replacement_confirmation_has_expired_please_select_t_fce9f2">Replacement confirmation has expired, please select the ZIP file again.</string>
   <string name="state_core_memory_is_automatically_injected_and_detailed_c_07232b">Core memory is automatically injected, and detailed content is retrieved by the model on demand.</string>
   <string name="state_model_increments_tool_calls_and_final_results_are_sy_3f2321">Model increments, tool calls, and final results are synced to the current session</string>
@@ -1113,6 +1114,11 @@
   <string name="attachment_image">Image</string>
   <string name="attachment_file">File</string>
   <string name="attachment_folder">Folder</string>
+  <string name="attachment_camera">Camera</string>
+  <string name="attachment_path">File path</string>
+  <string name="attachment_show_recent">Show recent photos</string>
+  <string name="attachment_choose_more_recent">Choose more photos</string>
+  <string name="attachment_camera_unavailable">Unable to open the camera</string>
   <string name="attachment_enter_path">Enter path</string>
   <string name="attachment_add">Add</string>
   <string name="suggestion_analyze_screen_prompt">Take a screenshot and describe the current screen</string>
@@ -1326,6 +1332,8 @@
   <string name="chat_next_candidate">Next candidate reply</string>
   <string name="chat_image_attachment">Image attachment</string>
   <string name="chat_view_image">View image</string>
+  <string name="chat_expand_images">Expand %1$d</string>
+  <string name="chat_collapse_images">Collapse</string>
   <string name="reasoning_chip_off">Think</string>
   <string name="reasoning_chip_default">Deep Think</string>
   <string name="chat_edit_preserve_following">Saving updates this message in place and keeps the rest of the conversation</string>
@@ -1549,4 +1557,11 @@
   <string name="scheduled_notification_gui_ready_title">Ready to run: %1$s</string>
   <string name="scheduled_action_run_now">Run now</string>
   <string name="scheduled_action_stop">Stop</string>
+    <string name="provider_test_auth_rejected">The endpoint rejected authentication.</string>
+    <string name="provider_test_dns_failure">Could not resolve the server name. Check the address and your network.</string>
+    <string name="provider_test_timeout">The test timed out. Check your network or gateway, then try again.</string>
+    <string name="provider_test_check_key">Check API key</string>
+    <string name="provider_test_check_address">Check address</string>
+    <string name="provider_test_network_settings">Network settings</string>
+    <string name="provider_test_sign_in_again">Sign in again</string>
 </resources>
