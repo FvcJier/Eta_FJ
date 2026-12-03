@@ -387,14 +387,18 @@ internal class MarkdownInlineBuilder(
         if (safeUrl == null) appendTracked(raw) else withLink(linkAnnotation(safeUrl)) { appendTracked(raw) }
     }
 
-    /** 聊天不加载远程图片：以替代文字作为可点开的链接，内容不丢失也不产生网络请求。 */
+    /** 保留链接，同时为回复区记录用户可主动加载的图片。 */
     private fun AnnotatedString.Builder.appendImage(node: ASTNode, state: LineState) {
         val link = node.child(MarkdownElementTypes.INLINE_LINK)
         val alt = link?.child(MarkdownElementTypes.LINK_TEXT)?.text()?.removeSurrounding("[", "]").orEmpty()
         val destination = link?.child(MarkdownElementTypes.LINK_DESTINATION)?.text()?.removeSurrounding("<", ">")
         val label = alt.ifBlank { destination.orEmpty() }
         val safeUrl = destination?.let(::safeLinkUrl)
-        if (safeUrl == null) appendTracked(label) else withLink(linkAnnotation(safeUrl)) { appendTracked(label) }
+        if (safeUrl == null) appendTracked(label) else {
+            val start = length
+            withLink(linkAnnotation(safeUrl)) { appendTracked(label) }
+            addStringAnnotation(io.github.mangi.eta.ui.components.chat.ReplyImageLinkAnnotation, safeUrl, start, length)
+        }
         state.atLineStart = false
     }
 

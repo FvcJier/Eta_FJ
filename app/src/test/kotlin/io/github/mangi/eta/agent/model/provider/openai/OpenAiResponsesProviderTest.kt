@@ -2,6 +2,7 @@ package io.github.mangi.eta.agent.model.provider.openai
 
 import com.sun.net.httpserver.HttpServer
 import io.github.mangi.eta.agent.runtime.AgentRunController
+import io.github.mangi.eta.agent.web.ImageSearch
 import io.github.mangi.eta.data.model.CustomBody
 import io.github.mangi.eta.data.model.ModelReasoningCapabilities
 import io.github.mangi.eta.data.model.OpenAiEndpointMode
@@ -34,6 +35,7 @@ class OpenAiResponsesProviderTest {
     @Test
     fun hostedSearchDeclarationExcludesSameNamedFunctionAndPreservesOtherTools() {
         val functions = JSONArray().also { AgentWebToolCatalog.appendTo(it) }
+        val original = functions.toString()
         for (enabled in listOf(false, true)) {
             val request = OpenAiResponsesProvider.buildRequestJson(
                 config("https://example.com/v1").copy(hostedWebSearchEnabled = enabled),
@@ -44,8 +46,9 @@ class OpenAiResponsesProviderTest {
             assertEquals(if (enabled) 1 else 0, all.count { it.optString("type") == "web_search" })
             assertEquals(if (enabled) 0 else 1, all.count { it.optString("type") == "function" && it.optString("name") == "web_search" })
             assertEquals(1, all.count { it.optString("name") == "fetch_url" })
+            assertEquals(1, all.count { it.optString("name") == ImageSearch.TOOL_NAME })
         }
-        assertEquals("原始目录不得被 Provider 投影修改", 2, functions.length())
+        assertEquals("原始目录不得被 Provider 投影修改", original, functions.toString())
     }
 
     @Test

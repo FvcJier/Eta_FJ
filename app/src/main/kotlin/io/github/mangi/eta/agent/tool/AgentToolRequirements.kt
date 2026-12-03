@@ -6,6 +6,8 @@ import io.github.mangi.eta.agent.model.catalog.AgentTerminalToolCatalog
 import io.github.mangi.eta.agent.model.catalog.AgentFileToolCatalog
 import io.github.mangi.eta.agent.model.catalog.AgentPhoneToolCatalog
 import io.github.mangi.eta.agent.context.PersonalSearchTools
+import io.github.mangi.eta.agent.web.PixivSearch
+import io.github.mangi.eta.agent.web.ImageSearch
 
 internal enum class RootRequirement { NONE, PARTIAL, REQUIRED }
 internal enum class LsposedRequirement { NONE, OPTIONAL, REQUIRED }
@@ -43,7 +45,7 @@ internal object AgentToolRequirements {
             "character_memory_get", "character_memory_write",
             "skills_list", "skills_read", "skills_read_resource", "skills_list_curated",
             "skills_inspect_github", "skills_install_from_github",
-            "generate_image",
+            "generate_image", ImageSearch.TOOL_NAME, PixivSearch.TOOL_NAME,
         )
         register(
             RootRequirement.PARTIAL,

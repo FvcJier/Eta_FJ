@@ -322,7 +322,7 @@ internal object Prefs {
         if (disabledLegacyGroups.isEmpty()) return
         val migratedDisabled = linkedSetOf<String>()
         if (Keys.AGENT_BROWSER_TOOLS in disabledLegacyGroups) {
-            migratedDisabled += listOf("web_search", "fetch_url", "browser_use")
+            migratedDisabled += listOf("web_search", "image_search", "fetch_url", "browser_use")
         }
         if (Keys.AGENT_TERMINAL_TOOLS in disabledLegacyGroups) {
             migratedDisabled += AgentTerminalToolCatalog.names

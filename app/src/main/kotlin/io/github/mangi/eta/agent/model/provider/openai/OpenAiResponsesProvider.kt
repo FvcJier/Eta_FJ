@@ -59,6 +59,7 @@ internal object OpenAiResponsesProvider : AgentProviderClient {
             authMode = config.authMode,
             request = httpRequest,
             controller = runController,
+            retryUnauthorized = request.purpose != ProviderRequestPurpose.MODEL_SPEED_TEST,
         ) { response ->
             onEvent(ProviderEvent.ResponseHeaders(response.code))
             if (!response.isSuccessful) {

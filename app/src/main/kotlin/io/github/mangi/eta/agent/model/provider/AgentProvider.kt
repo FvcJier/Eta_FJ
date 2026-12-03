@@ -37,10 +37,12 @@ internal enum class EndpointKind {
 }
 
 internal enum class ProviderRequestPurpose {
-    CHAT, COMPACTION, REPLY_REWRITE, TRANSCRIPT_REFINE, TITLE_GENERATION;
+    CHAT, COMPACTION, REPLY_REWRITE, TRANSCRIPT_REFINE, TITLE_GENERATION, SAVED_PROMPT, MODEL_SPEED_TEST;
 
     val allowsTools: Boolean get() = this == CHAT
 }
+
+internal const val MODEL_SPEED_TEST_OUTPUT_LIMIT = 256
 
 internal data class ProviderRequest(
     val config: AgentModelClient.ModelConfig,
@@ -61,7 +63,12 @@ internal data class ProviderRequest(
             )
         } ?: config
         return if (!purpose.allowsTools && purpose != ProviderRequestPurpose.COMPACTION) {
-            connected.copy(hostedWebSearchEnabled = false, extraBodyJson = "", customBody = emptyList())
+            connected.copy(
+                hostedWebSearchEnabled = false,
+                extraBodyJson = "",
+                customBody = emptyList(),
+                systemPrompt = if (purpose == ProviderRequestPurpose.MODEL_SPEED_TEST) "" else connected.systemPrompt,
+            )
         } else connected
     }
     val effectiveTools: JSONArray get() =

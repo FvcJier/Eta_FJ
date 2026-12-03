@@ -18,7 +18,8 @@ class GeminiToolSchemaTest {
     fun nativeRequestProjectsWebCatalogWithoutChangingItsExclusiveArgumentContract() {
         val catalog = JSONArray().also { AgentWebToolCatalog.appendTo(it) }
         val original = catalog.toString()
-        val source = catalog.getJSONObject(1).getJSONObject("function").getJSONObject("parameters")
+        val source = (0 until catalog.length()).map { catalog.getJSONObject(it).getJSONObject("function") }
+            .single { it.getString("name") == "fetch_url" }.getJSONObject("parameters")
         val request = GeminiInteractionsRequest.build(
             AgentModelClient.ModelConfig(
                 baseUrl = "https://example.test/v1beta", apiKey = "test-key", model = "gemini-3.8-flash",
@@ -27,7 +28,9 @@ class GeminiToolSchemaTest {
             ),
             JSONArray().put(AgentConversationCodec.userTextMessage("测试")), catalog,
         )
-        val projected = request.getJSONArray("tools").getJSONObject(1).getJSONObject("parameters")
+        val tools = request.getJSONArray("tools")
+        val projected = (0 until tools.length()).map { tools.getJSONObject(it) }
+            .single { it.getString("name") == "fetch_url" }.getJSONObject("parameters")
         assertEquals(original, catalog.toString())
         assertFalse(projected.getBoolean("additionalProperties"))
         for ((index, name) in listOf("url", "document_id").withIndex()) {

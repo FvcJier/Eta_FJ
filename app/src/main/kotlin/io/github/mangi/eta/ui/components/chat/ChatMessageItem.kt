@@ -19,7 +19,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,7 +37,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -59,6 +57,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,10 +83,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
@@ -108,6 +109,7 @@ import io.github.mangi.eta.ui.model.SystemNoticeCode
 import io.github.mangi.eta.ui.model.SystemNoticeMessageUi
 import io.github.mangi.eta.ui.model.ThinkingMessageUi
 import io.github.mangi.eta.ui.model.ToolActivityMessageUi
+import io.github.mangi.eta.agent.web.ImageSearch
 import io.github.mangi.eta.ui.model.ToolSummaryMessageUi
 import io.github.mangi.eta.ui.model.UserMessageUi
 import io.github.mangi.eta.ui.components.SpeechReadAloudButton
@@ -137,6 +139,7 @@ private val chatImageBitmapCache = object : LruCache<String, ImageBitmap>(48 * 1
     override fun sizeOf(key: String, value: ImageBitmap): Int =
         (value.width * value.height * 4).coerceAtLeast(1)
 }
+private val userAttachmentThumbnailDispatcher = Dispatchers.IO.limitedParallelism(2)
 
 @Composable
 internal fun rememberDataUrlBitmap(dataUrl: String): ImageBitmap? =
@@ -151,11 +154,14 @@ internal fun rememberDataUrlBitmap(dataUrl: String): ImageBitmap? =
 internal fun rememberChatImageBitmap(
     source: String,
     maxDimensionPx: Int = 1600,
+    deferInlineDecode: Boolean = false,
 ): ImageBitmap? {
-    val cacheKey = remember(source, maxDimensionPx) { "$maxDimensionPx|$source" }
+    val inline = source.startsWith("data:", ignoreCase = true)
+    val sampledInline = inline && deferInlineDecode
+    val cacheKey = remember(source, maxDimensionPx, sampledInline) { "$maxDimensionPx|$sampledInline|$source" }
     val cached = remember(cacheKey) {
         chatImageBitmapCache.get(cacheKey)
-            ?: if (source.startsWith("data:", ignoreCase = true)) {
+            ?: if (inline && !sampledInline) {
                 decodeDataUrlBitmap(source)?.also { chatImageBitmapCache.put(cacheKey, it) }
             } else {
                 null
@@ -163,9 +169,14 @@ internal fun rememberChatImageBitmap(
     }
     var asyncBitmap by remember(cacheKey) { mutableStateOf(cached) }
     LaunchedEffect(cacheKey) {
-        if (asyncBitmap != null || source.isBlank() || source.startsWith("data:", ignoreCase = true)) return@LaunchedEffect
-        val decoded = withContext(Dispatchers.IO) {
-            decodeLocalFileBitmap(source, maxDimensionPx)
+        if (asyncBitmap != null || source.isBlank() || (inline && !sampledInline)) return@LaunchedEffect
+        val decoded = withContext(if (deferInlineDecode) userAttachmentThumbnailDispatcher else Dispatchers.IO) {
+            // A sibling can populate the cache while this thumbnail is waiting for the IO dispatcher.
+            chatImageBitmapCache.get(cacheKey) ?: if (sampledInline) {
+                decodeDataUrlBitmap(source, maxDimensionPx)
+            } else {
+                decodeLocalFileBitmap(source, maxDimensionPx)
+            }
         }
         if (decoded != null) {
             chatImageBitmapCache.put(cacheKey, decoded)
@@ -175,34 +186,38 @@ internal fun rememberChatImageBitmap(
     return asyncBitmap
 }
 
-internal fun decodeDataUrlBitmap(dataUrl: String): ImageBitmap? {
+internal fun decodeDataUrlBitmap(dataUrl: String, maxDimensionPx: Int? = null): ImageBitmap? {
     val base64 = dataUrl.substringAfter("base64,", "")
     if (base64.isBlank()) return null
     return runCatching {
         val bytes = Base64.decode(base64, Base64.NO_WRAP)
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+        val options = maxDimensionPx?.let { limit ->
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            sampledBitmapOptions(bounds, limit) ?: return null
+        }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.asImageBitmap()
     }.getOrNull()
 }
 
-private fun decodeLocalFileBitmap(source: String, maxDimensionPx: Int): ImageBitmap? {
+internal fun decodeLocalFileBitmap(source: String, maxDimensionPx: Int): ImageBitmap? {
     val file = File(source.removePrefix("file://").trim())
     if (!file.isFile) return null
     return runCatching {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.absolutePath, bounds)
-        val w = bounds.outWidth
-        val h = bounds.outHeight
-        if (w <= 0 || h <= 0) return null
-        var sample = 1
-        val limit = maxDimensionPx.coerceAtLeast(256)
-        while ((w / sample) > limit || (h / sample) > limit) {
-            sample *= 2
-        }
-        BitmapFactory.decodeFile(
-            file.absolutePath,
-            BitmapFactory.Options().apply { inSampleSize = sample },
-        )?.asImageBitmap()
+        val options = sampledBitmapOptions(bounds, maxDimensionPx) ?: return null
+        BitmapFactory.decodeFile(file.absolutePath, options)?.asImageBitmap()
     }.getOrNull()
+}
+
+private fun sampledBitmapOptions(bounds: BitmapFactory.Options, maxDimensionPx: Int): BitmapFactory.Options? {
+    val longestSide = maxOf(bounds.outWidth, bounds.outHeight)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    val limit = maxDimensionPx.coerceAtLeast(256)
+    var sample = 1
+    while (longestSide / sample > limit) sample *= 2
+    return BitmapFactory.Options().apply { inSampleSize = sample }
 }
 
 /**
@@ -281,7 +296,7 @@ internal fun ChatMessageItem(
     onRegenerateMessage: (String) -> Unit = {},
     onBranchMessage: (String) -> Unit = {},
     onSelectReplyCandidate: (String, Int) -> Unit = { _, _ -> },
-    onEditGeneratedImage: ((String) -> Unit)? = null,
+    onGeneratedImageAction: ((String) -> Unit)? = null,
 ) {
     when (message) {
         is UserMessageUi -> UserMessageBubble(
@@ -356,9 +371,12 @@ internal fun ChatMessageItem(
             GeneratedImageMessageCard(
                 message = message,
                 assistantOverlay = assistantOverlay,
-                onEditImage = onEditGeneratedImage,
+                onEditImage = null,
+                onGeneratedImageAction = onGeneratedImageAction,
                 modifier = modifier,
             )
+        } else if (ImageSearch.isTool(message.toolName)) {
+            ImageSearchCard(message.id, listOf(message), modifier)
         } else {
             ToolActivityInline(
                 message = message,
@@ -567,7 +585,7 @@ private val OverlayUserBubbleShape = RoundedCornerShape(
 
 /**
  * 用户消息的图片附件独立于文字气泡右对齐排布，避免单张缩略图撑在宽文字气泡左上角留出大片空白。
- * 单图按原图比例自适应尺寸，多图采用紧凑圆角图组，点击进入全屏预览。
+ * 单图直接预览，多图可以在聊天中展开为按发送顺序排列的图片。
  */
 @Composable
 private fun UserMessageImages(
@@ -589,104 +607,142 @@ private fun UserMessageImages(
     }
     // 普通 HashMap 只在点击瞬间或飞行绘制时读取，列表滚动更新坐标不触发任何组合状态写入。
     val itemBounds = remember(messageId) { HashMap<Int, Rect>() }
+    fun openAt(index: Int): (() -> Unit)? = previewer?.let { viewer ->
+        {
+            viewer.open(
+                images = images,
+                initialIndex = index,
+                groupKey = messageId,
+                sourceBoundsProvider = { itemBounds[it] },
+                sourceCornerRadius = cornerRadius,
+            )
+        }
+    }
 
     if (single) {
         val bitmap = rememberDataUrlBitmap(images[0]) ?: return
-        val rawRatio = bitmap.width.toFloat() / bitmap.height.toFloat().coerceAtLeast(1f)
-        val ratio = rawRatio.coerceIn(0.54f, 1.85f)
-        val maxW = when {
-            assistantOverlay -> 152.dp
-            ratio > 1.15f -> 204.dp
-            else -> 176.dp
-        }
-        val maxH = if (assistantOverlay) 176.dp else 216.dp
-        val (cardW, cardH) = if (maxW / ratio <= maxH) {
-            maxW to (maxW / ratio)
-        } else {
-            (maxH * ratio) to maxH
-        }
+        val size = userImagePreviewSize(bitmap, assistantOverlay, keepFullImage = false)
         UserMessageImageCard(
             bitmap = bitmap,
-            width = cardW,
-            height = cardH,
+            modifier = Modifier.size(size),
             cornerRadius = cornerRadius,
             assistantOverlay = assistantOverlay,
             borderWidth = borderWidth,
             borderColor = borderColor,
             isHiddenInViewer = { previewer?.isPresenting(messageId, 0) == true },
             onBoundsChanged = { itemBounds[0] = it },
-            onClick = previewer?.let { viewer ->
-                {
-                    viewer.open(
-                        images = images,
-                        initialIndex = 0,
-                        groupKey = messageId,
-                        sourceBoundsProvider = { itemBounds[it] },
-                        sourceCornerRadius = cornerRadius,
-                    )
-                }
-            },
+            onClick = openAt(0),
         )
         return
     }
 
-    val twoUp = images.size == 2
-    val cardW = when {
-        assistantOverlay && twoUp -> 94.dp
-        assistantOverlay -> 80.dp
-        twoUp -> 118.dp
-        else -> 98.dp
+    var expanded by rememberSaveable(messageId, images.size) { mutableStateOf(false) }
+    val deckStateHolder = rememberSaveableStateHolder()
+    val onExpandItem = LocalOnChatItemExpand.current
+    val toggle: () -> Unit = {
+        onExpandItem()
+        itemBounds.clear()
+        expanded = !expanded
     }
-    val cardH = when {
-        assistantOverlay && twoUp -> 118.dp
-        assistantOverlay -> 100.dp
-        twoUp -> 148.dp
-        else -> 124.dp
-    }
-    val rowModifier = if (images.size > 2) {
-        Modifier
-            .widthIn(max = if (assistantOverlay) 248.dp else 316.dp)
-            .horizontalScroll(rememberScrollState())
-    } else {
-        Modifier
-    }
-    Row(
-        modifier = rowModifier,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        images.forEachIndexed { index, dataUrl ->
-            val bitmap = rememberDataUrlBitmap(dataUrl) ?: return@forEachIndexed
-            UserMessageImageCard(
-                bitmap = bitmap,
-                width = cardW,
-                height = cardH,
-                cornerRadius = cornerRadius,
-                assistantOverlay = assistantOverlay,
-                borderWidth = borderWidth,
-                borderColor = borderColor,
-                isHiddenInViewer = { previewer?.isPresenting(messageId, index) == true },
-                onBoundsChanged = { itemBounds[index] = it },
-                onClick = previewer?.let { viewer ->
-                    {
-                        viewer.open(
-                            images = images,
-                            initialIndex = index,
-                            groupKey = messageId,
-                            sourceBoundsProvider = { itemBounds[it] },
-                            sourceCornerRadius = cornerRadius,
-                        )
+    if (expanded) {
+        Column(
+            modifier = Modifier.padding(end = ChatDeckRearCardRoom),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            images.forEachIndexed { index, source ->
+                val bitmap = rememberChatImageBitmap(source, maxDimensionPx = 720, deferInlineDecode = true)
+                val size = bitmap?.let { userImagePreviewSize(it, assistantOverlay, keepFullImage = true) }
+                    ?: DpSize(96.dp, if (assistantOverlay) 152.dp else 196.dp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (index == 0) {
+                        UserImageGroupToggle(stringResource(R.string.chat_collapse_images), toggle)
                     }
-                },
-            )
+                    UserMessageImageCard(
+                        bitmap = bitmap,
+                        modifier = Modifier.size(size),
+                        cornerRadius = cornerRadius,
+                        assistantOverlay = assistantOverlay,
+                        borderWidth = borderWidth,
+                        borderColor = borderColor,
+                        isHiddenInViewer = { previewer?.isPresenting(messageId, index) == true },
+                        onBoundsChanged = { itemBounds[index] = it },
+                        onClick = if (bitmap != null) openAt(index) else null,
+                        contentScale = ContentScale.Fit,
+                    )
+                }
+            }
         }
+    } else {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            UserImageGroupToggle(stringResource(R.string.chat_expand_images, images.size), toggle)
+            deckStateHolder.SaveableStateProvider(messageId) {
+                ChatLocalImageDeck(
+                    groupId = messageId,
+                    pageCount = images.size,
+                    modifier = Modifier.width(if (assistantOverlay) 150.dp else 184.dp),
+                    tileFraction = 0.9f,
+                    tileAlignment = Alignment.End,
+                    showPager = false,
+                ) { index, active, tile ->
+                    val bitmap = rememberChatImageBitmap(images[index], maxDimensionPx = 720, deferInlineDecode = true)
+                    UserMessageImageCard(
+                        bitmap = bitmap,
+                        modifier = tile,
+                        cornerRadius = cornerRadius,
+                        assistantOverlay = assistantOverlay,
+                        borderWidth = borderWidth,
+                        borderColor = borderColor,
+                        isHiddenInViewer = { previewer?.isPresenting(messageId, index) == true },
+                        onBoundsChanged = { if (active) itemBounds[index] = it },
+                        onClick = if (active && bitmap != null) openAt(index) else null,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun userImagePreviewSize(bitmap: ImageBitmap, assistantOverlay: Boolean, keepFullImage: Boolean): DpSize {
+    val actualRatio = bitmap.width.toFloat() / bitmap.height.coerceAtLeast(1)
+    val ratio = if (keepFullImage) actualRatio else actualRatio.coerceIn(0.54f, 1.85f)
+    val maxWidth = when {
+        assistantOverlay -> 132.dp
+        ratio > 1.15f -> 176.dp
+        else -> 152.dp
+    }
+    val maxHeight = when {
+        assistantOverlay -> 152.dp
+        keepFullImage -> 196.dp
+        else -> 184.dp
+    }
+    val height = (maxWidth / ratio).coerceAtMost(maxHeight)
+    return DpSize(height * ratio, height)
+}
+
+@Composable
+private fun UserImageGroupToggle(label: String, onClick: () -> Unit) {
+    val colors = MiuixTheme.colorScheme
+    Box(
+        modifier = Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(14.dp))
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MiuixTheme.textStyles.footnote2,
+            color = colors.onSurfaceVariantSummary,
+            maxLines = 1,
+            modifier = Modifier.background(colors.surfaceContainerHigh, RoundedCornerShape(12.dp))
+                .padding(horizontal = 9.dp, vertical = 5.dp),
+        )
     }
 }
 
 @Composable
 private fun UserMessageImageCard(
-    bitmap: ImageBitmap,
-    width: Dp,
-    height: Dp,
+    bitmap: ImageBitmap?,
+    modifier: Modifier,
     cornerRadius: Dp,
     assistantOverlay: Boolean,
     borderWidth: Dp,
@@ -694,11 +750,11 @@ private fun UserMessageImageCard(
     isHiddenInViewer: () -> Boolean,
     onBoundsChanged: (Rect) -> Unit,
     onClick: (() -> Unit)?,
+    contentScale: ContentScale = ContentScale.Crop,
 ) {
     val clickModifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
     Box(
-        modifier = Modifier
-            .size(width = width, height = height)
+        modifier = modifier
             .onGloballyPositioned { coords ->
                 if (coords.isAttached) onBoundsChanged(coords.boundsInWindow())
             }
@@ -721,14 +777,16 @@ private fun UserMessageImageCard(
             )
             .then(clickModifier),
     ) {
-        Image(
-            bitmap = bitmap,
-            contentDescription = stringResource(
-                if (onClick != null) R.string.chat_view_image else R.string.chat_image_attachment,
-            ),
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.matchParentSize(),
-        )
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap,
+                contentDescription = stringResource(
+                    if (onClick != null) R.string.chat_view_image else R.string.chat_image_attachment,
+                ),
+                contentScale = contentScale,
+                modifier = Modifier.matchParentSize(),
+            )
+        }
         if (!assistantOverlay) {
             // squircleBorder 在 onDrawBehind 中绘制，置于前景层才能叠在位图之上收边。
             Box(

@@ -4,6 +4,7 @@ import android.os.SystemClock
 import io.github.mangi.eta.agent.accessibility.AgentAccessibilityService
 import io.github.mangi.eta.agent.accessibility.PackageWindowVisibility
 import io.github.mangi.eta.core.AgentLogger
+import io.github.mangi.eta.core.ModuleConfig
 import java.util.concurrent.atomic.AtomicBoolean
 import io.github.mangi.eta.agent.runtime.ipc.AgentRuntimeWire
 
@@ -124,7 +125,7 @@ internal class EntrySurfaceGuard private constructor(
         ): EntrySurfaceGuard? {
             if (handoff?.dismissEntrySurfaceOnForegroundOperation != true) return null
             val packageName = when (handoff.source) {
-                AgentRuntimeWire.ETA_VOICE_HANDOFF_SOURCE -> ETA_PACKAGE_NAME
+                AgentRuntimeWire.ETA_VOICE_HANDOFF_SOURCE -> ModuleConfig.ETA_PACKAGE
                 else -> null
             }
             val ownedSurfaceDismissal = etaVoiceSurfaceDismissal.takeIf {
@@ -133,7 +134,6 @@ internal class EntrySurfaceGuard private constructor(
             return EntrySurfaceGuard(packageName, logger, ownedSurfaceDismissal)
         }
 
-        private const val ETA_PACKAGE_NAME = "io.github.mangi.eta"
         private const val NANOS_PER_MILLISECOND = 1_000_000L
     }
 }

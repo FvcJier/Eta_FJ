@@ -118,7 +118,7 @@ internal fun ConversationPanePanel(
     hasPermissionAttention: Boolean,
     onSearchChange: (String) -> Unit,
     onNewConversation: () -> Unit,
-    onConversationSelected: (String) -> Unit,
+    onConversationSelected: (ConversationSummaryUi) -> Unit,
     onConversationTogglePin: (ConversationSummaryUi) -> Unit,
     onConversationRename: (ConversationSummaryUi) -> Unit,
     onConversationExport: (ConversationSummaryUi) -> Unit,
@@ -216,13 +216,13 @@ internal fun ConversationPanePanel(
                                     }
                                     items(
                                         items = group.items,
-                                        key = { it.id },
+                                        key = { it.hitMessageId?.let { id -> "hit:$id" } ?: "chat:${it.id}" },
                                     ) { conversation ->
                                         ConversationHistoryRow(
                                             conversation = conversation,
                                             selected = conversation.id == state.selectedConversationId,
                                             backdrop = paneBackdrop,
-                                            onClick = { onConversationSelected(conversation.id) },
+                                            onClick = { onConversationSelected(conversation) },
                                             onTogglePin = { onConversationTogglePin(conversation) },
                                             onRename = { onConversationRename(conversation) },
                                             onExport = { onConversationExport(conversation) },
@@ -523,7 +523,7 @@ private fun ConversationHistoryRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 // 标题与角色名相同（如尚未发起首轮对话的角色会话）时不再重复第二行。
-                conversation.characterName?.takeIf { it != title }?.let { name ->
+                (if (conversation.hitMessageId != null) conversation.preview else conversation.characterName?.takeIf { it != title })?.let { name ->
                     Text(
                         text = name,
                         style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.sp),
@@ -760,17 +760,8 @@ private fun ConversationDrawerGroup.localizedLabel(): String = when (val value =
 
 private fun List<ConversationSummaryUi>.groupForDrawer(): List<ConversationDrawerGroup> {
     if (isEmpty()) return emptyList()
-    val groups = mutableListOf<ConversationDrawerGroup>()
-    for (conversation in this) {
-        val section = conversation.drawerSection()
-        val last = groups.lastOrNull()
-        if (last?.section == section) {
-            groups[groups.lastIndex] = last.copy(items = last.items + conversation)
-        } else {
-            groups += ConversationDrawerGroup(section = section, items = listOf(conversation))
-        }
-    }
-    return groups
+    return groupBy { it.drawerSection() }.map { (section, items) -> ConversationDrawerGroup(section, items) }
+
 }
 
 private fun ConversationSummaryUi.drawerSection(): ConversationDrawerSection = when {

@@ -75,7 +75,7 @@ fun ConversationSidePaneScaffold(
     onDismiss: () -> Unit,
     onSearchChange: (String) -> Unit,
     onNewConversation: () -> Unit = {},
-    onConversationSelected: (String) -> Unit,
+    onConversationSelected: (ConversationSummaryUi) -> Unit,
     onConversationTogglePin: (ConversationSummaryUi) -> Unit,
     onConversationRename: (ConversationSummaryUi) -> Unit,
     onConversationExport: (ConversationSummaryUi) -> Unit,

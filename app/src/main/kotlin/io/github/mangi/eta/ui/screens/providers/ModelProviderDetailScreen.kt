@@ -2,6 +2,9 @@
 
 package io.github.mangi.eta.ui.screens.providers
 
+import android.content.Context
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,8 +33,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -45,11 +50,13 @@ import io.github.mangi.eta.data.model.GeminiEndpointMode
 import io.github.mangi.eta.data.model.GeminiProviderSetting
 import io.github.mangi.eta.data.model.OpenAiEndpointMode
 import io.github.mangi.eta.data.model.ProviderSetting
+import io.github.mangi.eta.data.model.ProviderAuthModes
 import io.github.mangi.eta.data.model.withId
 import io.github.mangi.eta.data.model.withModels
 import io.github.mangi.eta.data.provider.BuiltinProviders
 import io.github.mangi.eta.data.provider.OfficialModelCatalog
 import io.github.mangi.eta.data.repository.ProviderRepository
+import io.github.mangi.eta.ui.screens.providers.ProviderBalanceControls
 import io.github.mangi.eta.data.repository.catalog.RemoteModelFetcher
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
 import io.github.mangi.eta.ui.components.DialogActions
@@ -284,7 +291,11 @@ private fun ProviderConfigTab(
     val context = LocalContext.current
     var headersExpanded by rememberSaveable { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
-    var testStatus by remember { mutableStateOf<String?>(null) }
+    var testStatus by remember { mutableStateOf<ConnectionTestStatus?>(null) }
+    val addressFocus = remember { FocusRequester() }
+    val keyFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val oauth = ProviderAuthModes.isOAuth(draft.authMode)
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showResetDialog by remember { mutableStateOf(false) }
     var isWorking by remember { mutableStateOf(false) }
@@ -311,14 +322,22 @@ private fun ProviderConfigTab(
         val prompt = loginState.prompt
         if (prompt != null && prompt.userCode == null) openBrowser()
     }
+    val onLogin: () -> Unit = {
+        val validationError = validateProviderDraft(context, draft)
+        if (validationError != null) {
+            status = context.getString(R.string.provider_error, validationError)
+        } else {
+            loginStore.login(draft.toProvider(provider))
+        }
+    }
     val onTestConnection: () -> Unit = {
         val validationError = validateProviderDraft(context, draft)
         if (validationError != null) {
-            testStatus = context.getString(R.string.provider_error, validationError)
+            testStatus = ConnectionTestStatus(context.getString(R.string.provider_error, validationError))
         } else {
             scope.launch {
                 isWorking = true
-                testStatus = context.getString(R.string.page_testing_f43705)
+                testStatus = ConnectionTestStatus(context.getString(R.string.page_testing_f43705))
                 try {
                     testStatus = testConnection(
                         context,
@@ -412,29 +431,51 @@ private fun ProviderConfigTab(
                 ProviderConnectionFields(
                     provider = provider,
                     draft = draft,
-                    onDraftChange = onDraftChange,
+                    onDraftChange = {
+                        testStatus = null
+                        onDraftChange(it)
+                    },
                     loginState = loginState,
                     enabled = !isWorking && !loginState.isBusy,
                     browserError = browserError,
                     onOpenBrowser = openBrowser,
                     onManageUsage = { browserError = openProviderAccountLink(context, "https://chatgpt.com/codex/settings/usage") },
-                    onLogin = {
-                        val validationError = validateProviderDraft(context, draft)
-                        if (validationError != null) {
-                            status = context.getString(R.string.provider_error, validationError)
-                        } else {
-                            loginStore.login(draft.toProvider(provider))
-                        }
-                    },
+                    onLogin = onLogin,
+                    addressFocus = addressFocus,
+                    keyFocus = keyFocus,
                     onDisconnect = loginStore::disconnect,
                     onCancel = loginStore::cancel,
                 )
                 BasicComponent(
                     title = stringResource(R.string.ui_test_connection_10b7d8),
-                    summary = testStatus,
+                    summary = testStatus?.message,
                     enabled = !isWorking && !loginState.isBusy,
                     onClick = onTestConnection,
                 )
+                val problem = testStatus?.problem
+                if (problem != null) {
+                    val actionLabel = when {
+                        problem == ProviderConnectionProblem.Authentication -> if (oauth) {
+                            R.string.provider_test_sign_in_again
+                        } else R.string.provider_test_check_key
+                        problem == ProviderConnectionProblem.Dns && !oauth -> R.string.provider_test_check_address
+                        else -> R.string.provider_test_network_settings
+                    }
+                    TextButton(
+                        text = stringResource(actionLabel),
+                        enabled = !isWorking && !loginState.isBusy,
+                        modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),
+                        onClick = {
+                            when (actionLabel) {
+                                R.string.provider_test_sign_in_again -> onLogin()
+                                R.string.provider_test_check_key -> if (keyFocus.requestFocus()) keyboard?.show()
+                                R.string.provider_test_check_address -> if (addressFocus.requestFocus()) keyboard?.show()
+                                else -> context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS))
+                            }
+                        },
+                    )
+                }
+                ProviderBalanceControls(draft, enabled = !isWorking && !loginState.isBusy)
             }
         }
 
@@ -609,29 +650,30 @@ private fun ProviderConfigTab(
     }
 }
 
-private suspend fun testConnection(
-    context: android.content.Context,
-    provider: ProviderSetting,
-): String {
-    if (provider is GeminiProviderSetting && provider.isVertexAi) {
+private data class ConnectionTestStatus(val message: String, val problem: ProviderConnectionProblem? = null)
+
+private suspend fun testConnection(context: Context, provider: ProviderSetting): ConnectionTestStatus {
+    val result = if (provider is GeminiProviderSetting && provider.isVertexAi) {
         val selectedModelId = RuntimeConfigRepository.cachedSelectedModelId()
             ?.takeIf { selected -> provider.models.any { it.id == selected && it.isEnabled } }
             ?: provider.id.takeIf(String::isNotBlank)?.let { SettingsDataStore.selectedModelIdForProvider(it) }
-        return RemoteModelFetcher.testVertexConnection(provider, preferredModelId = selectedModelId)
+        RemoteModelFetcher.testVertexConnection(provider, preferredModelId = selectedModelId)
             .map { modelId -> context.getString(R.string.provider_i18n_vertex_test_ok, modelId) }
-            .getOrElse { throwable ->
-                context.getString(
-                    R.string.provider_error,
-                    throwable.message ?: throwable.javaClass.simpleName,
-                )
-            }
+    } else {
+        RemoteModelFetcher.fetch(provider)
+            .map { context.resources.getQuantityString(R.plurals.provider_models_fetched, it.size, it.size) }
     }
-    return RemoteModelFetcher.fetch(provider)
-        .map { context.resources.getQuantityString(R.plurals.provider_models_fetched, it.size, it.size) }
-        .getOrElse { throwable ->
-            context.getString(
-                R.string.provider_error,
-                throwable.message ?: throwable.javaClass.simpleName,
-            )
-        }
+    return result.fold(
+        onSuccess = { ConnectionTestStatus(it) },
+        onFailure = { failure ->
+            val problem = failure.providerConnectionProblem()
+            val message = when (problem) {
+                ProviderConnectionProblem.Authentication -> context.getString(R.string.provider_test_auth_rejected)
+                ProviderConnectionProblem.Dns -> context.getString(R.string.provider_test_dns_failure)
+                ProviderConnectionProblem.Timeout -> context.getString(R.string.provider_test_timeout)
+                null -> context.getString(R.string.provider_error, failure.message ?: failure.javaClass.simpleName)
+            }
+            ConnectionTestStatus(message, problem)
+        },
+    )
 }

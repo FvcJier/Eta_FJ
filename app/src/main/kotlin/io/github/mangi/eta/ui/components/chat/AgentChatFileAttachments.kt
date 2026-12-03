@@ -1,9 +1,5 @@
 package io.github.mangi.eta.ui.components.chat
 
-import android.content.Intent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -29,10 +25,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
@@ -40,22 +32,16 @@ import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -71,29 +57,11 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.blur.Backdrop
-import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
-import top.yukonga.miuix.kmp.glass.GlassPopupItem
-import top.yukonga.miuix.kmp.glass.GlassPopupSizing
-import top.yukonga.miuix.kmp.glass.GlassTextField
-import top.yukonga.miuix.kmp.glass.GlassTransformPopup
-import top.yukonga.miuix.kmp.glass.glassPopupAnchor
-import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
-import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Add
-import top.yukonga.miuix.kmp.icon.glass.Edit
-import top.yukonga.miuix.kmp.icon.glass.File
-import top.yukonga.miuix.kmp.icon.glass.FolderOutline
-import top.yukonga.miuix.kmp.icon.glass.ImageOutline
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import io.github.mangi.eta.ui.components.DialogActions
-import io.github.mangi.eta.ui.components.TopLayer
 import io.github.mangi.eta.ui.components.color
-import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import io.github.mangi.eta.ui.components.label
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -179,171 +147,6 @@ internal fun rememberInputBarPopupLayout(
             marginPx = ChatInputPopupMargin.toPx(),
             density = this.density,
         )
-    }
-}
-
-@Composable
-internal fun AgentAttachmentPickerButton(
-    glassBackdrop: Backdrop?,
-    inputContainerTopPx: Float,
-    onAttachImage: (String) -> Unit,
-    onAttachFiles: (List<String>) -> Unit,
-    onAttachFolder: (String) -> Unit,
-    onAttachFilePath: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val context = LocalContext.current
-    var showPopup by remember { mutableStateOf(false) }
-    var showPathDialog by remember { mutableStateOf(false) }
-    val pathInputState = remember { TextFieldState() }
-    var buttonTopPx by remember { mutableFloatStateOf(0f) }
-    var buttonBottomPx by remember { mutableFloatStateOf(0f) }
-    var measuredPopupHeightPx by remember { mutableFloatStateOf(0f) }
-    val popupAnchor = rememberGlassPopupAnchor()
-    val photoPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickMultipleVisualMedia(),
-    ) { uris ->
-        uris.forEach { uri ->
-            runCatching {
-                context.contentResolver.takePersistableUriPermission(
-                    uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
-                )
-            }
-            onAttachImage(uri.toString())
-        }
-    }
-    val filePicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenMultipleDocuments(),
-    ) { uris ->
-        if (uris.isNotEmpty()) onAttachFiles(uris.map { it.toString() })
-    }
-    val folderPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocumentTree(),
-    ) { uri ->
-        if (uri != null) onAttachFolder(uri.toString())
-    }
-
-    val options = listOf(
-        stringResource(R.string.attachment_image),
-        stringResource(R.string.attachment_file),
-        stringResource(R.string.attachment_folder),
-        stringResource(R.string.attachment_enter_path),
-    )
-    val onSelectOption: (Int) -> Unit = { index ->
-        when (index) {
-            0 -> photoPicker.launch(
-                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-            )
-            1 -> filePicker.launch(arrayOf("*/*"))
-            2 -> folderPicker.launch(null)
-            3 -> {
-                pathInputState.clearText()
-                showPathDialog = true
-            }
-        }
-    }
-
-    val popupLayout = rememberInputBarPopupLayout(
-        inputContainerTopPx = inputContainerTopPx,
-        anchorTopPx = buttonTopPx,
-        anchorBottomPx = buttonBottomPx,
-        measuredHeightPx = measuredPopupHeightPx,
-    )
-    Box(modifier = modifier) {
-        IconButton(
-            onClick = { showPopup = true },
-            minWidth = 34.dp,
-            minHeight = 34.dp,
-            modifier = Modifier
-                .glassPopupAnchor(
-                    anchor = popupAnchor,
-                    cornerRadius = 17.dp,
-                )
-                .onGloballyPositioned {
-                    val bounds = it.boundsInWindow()
-                    buttonTopPx = bounds.top
-                    buttonBottomPx = bounds.bottom
-                },
-        ) {
-            Icon(
-                imageVector = MiuixIcons.Glass.Add,
-                contentDescription = stringResource(R.string.ui_add_attachment_dba9e8),
-                modifier = Modifier
-                    .size(23.dp)
-                    .glassPopupAnchorContent(popupAnchor),
-                tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.72f),
-            )
-        }
-        val overlayBackdrop = currentGlassOverlayBackdrop() ?: glassBackdrop
-        val optionIcons = remember {
-            listOf(
-                MiuixIcons.Glass.ImageOutline,
-                MiuixIcons.Glass.File,
-                MiuixIcons.Glass.FolderOutline,
-                MiuixIcons.Glass.Edit,
-            )
-        }
-        TopLayer {
-            GlassTransformPopup(
-                show = showPopup,
-                onDismissRequest = { showPopup = false },
-                anchor = popupAnchor,
-                backdrop = overlayBackdrop,
-                gap = popupLayout.gap,
-                sizing = GlassPopupSizing(maxHeight = popupLayout.maxHeight),
-                onMeasured = { measuredPopupHeightPx = it.height },
-                anchorContent = {
-                    Icon(
-                        imageVector = MiuixIcons.Glass.Add,
-                        contentDescription = null,
-                        modifier = Modifier.size(23.dp),
-                        tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.72f),
-                    )
-                },
-            ) {
-                options.forEachIndexed { index, option ->
-                    GlassPopupItem(
-                        text = option,
-                        icon = optionIcons[index],
-                        onClick = {
-                            showPopup = false
-                            onSelectOption(index)
-                        },
-                    )
-                }
-            }
-        }
-    }
-
-    GlassDialog(
-        show = showPathDialog,
-        backdrop = currentGlassOverlayBackdrop() ?: glassBackdrop,
-        title = stringResource(R.string.ui_input_file_path_36d474),
-        summary = stringResource(R.string.ui_supports_files_and_folders_under_internal_storage_or_520786),
-        onDismissRequest = { showPathDialog = false },
-    ) {
-        Column {
-            GlassTextField(
-                state = pathInputState,
-                lineLimits = TextFieldLineLimits.SingleLine,
-                label = stringResource(R.string.ui_absolute_path_9ac6fc),
-                useLabelAsPlaceholder = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            DialogActions(
-                confirmText = stringResource(R.string.attachment_add),
-                confirmEnabled = pathInputState.text.toString().trim().startsWith('/'),
-                onCancel = { showPathDialog = false },
-                onConfirm = {
-                    val path = pathInputState.text.toString().trim()
-                    showPathDialog = false
-                    onAttachFilePath(path)
-                },
-                modifier = Modifier.padding(top = 16.dp),
-            )
-        }
     }
 }
 

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="model_speed_title">Model benchmark</string>
+    <string name="model_speed_unsupported">This provider cannot set an output limit for benchmarks.</string>
+    <string name="model_speed_no_models">No text models to test.</string>
+    <string name="model_speed_select_all">Select all</string>
+    <string name="model_speed_clear_all">Clear selection</string>
+    <string name="model_speed_cost">Up to %1$d generation requests. Charges or quota usage may apply.</string>
+    <string name="model_speed_start">Start (%1$d)</string>
+    <string name="model_speed_progress">Completed %1$d/%2$d</string>
+    <string name="model_speed_stop">Stop</string>
+    <string name="model_speed_first">First text</string>
+    <string name="model_speed_rate">Output speed</string>
+    <string name="model_speed_running">Testing…</string>
+    <string name="model_speed_queued">Queued</string>
+    <string name="model_speed_untested">Not tested</string>
+    <string name="model_speed_retry_one">Test again</string>
+    <string name="model_speed_reselect">Select models</string>
+    <string name="model_speed_retry">Retry remaining or failed (%1$d)</string>
+    <string name="model_speed_summary">First text %1$.2f s · ≈%2$.0f tok/s</string>
+    <string name="model_speed_summary_first">First text %1$.2f s · —</string>
+    <string name="model_speed_total">Total %1$.2f s</string>
+    <string name="model_speed_timeout">Timed out</string>
+    <string name="model_speed_auth">Authentication failed</string>
+    <string name="model_speed_rate_limit">Rate limited (429)</string>
+    <string name="model_speed_no_text">No text returned</string>
+    <string name="model_speed_http">Request failed (HTTP %1$d)</string>
+    <string name="model_speed_failure">Request failed</string>
+    <string name="model_speed_char_rate">%1$.0f chars/s</string>
+    <string name="model_speed_input">Input %1$d tok</string>
+    <string name="model_speed_output">Output %1$d tok</string>
+    <string name="model_speed_effort">Reasoning %1$s</string>
+    <string name="model_speed_effort_default">Server default</string>
+</resources>

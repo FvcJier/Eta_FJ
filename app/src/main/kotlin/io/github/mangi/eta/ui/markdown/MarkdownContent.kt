@@ -1,5 +1,10 @@
 package io.github.mangi.eta.ui.markdown
 
+import io.github.mangi.eta.ui.components.chat.ChatRemoteImageLoader
+import io.github.mangi.eta.ui.components.chat.ReplyImageDeck
+import io.github.mangi.eta.ui.components.chat.ReplyImageLink
+import io.github.mangi.eta.ui.components.chat.ReplyImageLinkAnnotation
+
 import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -95,7 +100,26 @@ internal fun MarkdownContent(
     reveal: SmoothTextRevealCoordinator? = null,
 ) {
     val scope = remember(style, reveal) { MarkdownRenderScope(style, reveal) }
-    MarkdownBlockColumn(blocks = document.blocks, scope = scope, compact = false, modifier = modifier)
+    val images = remember(document, style.tone) {
+        if (style.tone != MarkdownTone.Answer) emptyList() else document.blocks.asSequence()
+            .filterIsInstance<MarkdownParagraph>()
+            .flatMap { block ->
+                block.text.getStringAnnotations(ReplyImageLinkAnnotation, 0, block.text.length).asSequence()
+                    .mapNotNull { span ->
+                        ChatRemoteImageLoader.publicUrl(span.item)?.let { url ->
+                            ReplyImageLink(url.toString(), block.text.text.substring(span.start, span.end))
+                        }
+                    }
+            }.distinctBy(ReplyImageLink::url).take(24).toList()
+    }
+    if (images.isEmpty()) {
+        MarkdownBlockColumn(blocks = document.blocks, scope = scope, compact = false, modifier = modifier)
+    } else {
+        Column(modifier) {
+            MarkdownBlockColumn(blocks = document.blocks, scope = scope, compact = false)
+            ReplyImageDeck(images)
+        }
+    }
 }
 
 /**

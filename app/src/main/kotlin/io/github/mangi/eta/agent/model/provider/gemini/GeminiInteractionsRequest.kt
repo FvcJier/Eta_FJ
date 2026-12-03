@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import org.json.JSONArray
 import org.json.JSONObject
 import io.github.mangi.eta.agent.model.provider.AgentModelClient
+import io.github.mangi.eta.agent.model.provider.MODEL_SPEED_TEST_OUTPUT_LIMIT
 import io.github.mangi.eta.agent.model.provider.ProviderRequestPurpose
 import io.github.mangi.eta.agent.model.provider.RequestBodyMerge
 import io.github.mangi.eta.agent.model.provider.providerMessageText
@@ -90,6 +91,9 @@ internal object GeminiInteractionsRequest {
             generation.put("thinking_level", effort.wireValue)
         }
         generation.put("thinking_summaries", "auto")
+        if (purpose == ProviderRequestPurpose.MODEL_SPEED_TEST) {
+            generation.put("max_output_tokens", MODEL_SPEED_TEST_OUTPUT_LIMIT)
+        }
         body.put("generation_config", generation)
         return body
     }

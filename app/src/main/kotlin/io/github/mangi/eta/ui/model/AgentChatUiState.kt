@@ -213,6 +213,7 @@ data class PendingImageUi(
     val uri: String,
     val dataUrl: String,
     val mimeType: String,
+    val sourceUri: String? = null,
 )
 
 @Immutable

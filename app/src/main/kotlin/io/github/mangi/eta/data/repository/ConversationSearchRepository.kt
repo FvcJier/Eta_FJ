@@ -13,58 +13,70 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONException
 
-/** 只返回命中的会话标识，搜索不把未打开会话的正文带回界面状态。 */
+internal data class MessageSearchHit(val messageId: String, val excerpt: String)
+
+internal fun String.searchExcerpt(query: String): String? {
+    val match = indexOf(query, ignoreCase = true)
+    if (match < 0) return null
+    val start = (match - 18).coerceAtLeast(0)
+    val end = (match.toLong() + query.length.coerceAtMost(64) + 36).coerceAtMost(length.toLong()).toInt()
+    return (if (start > 0) "…" else "") + substring(start, end).replace('\n', ' ').replace('\r', ' ')
+}
+
 internal object ConversationSearchRepository {
-    suspend fun search(context: Context, query: String, matchingNoticeCodes: List<String>): Set<String> = withContext(Dispatchers.IO) {
-        if (query.isBlank()) return@withContext emptySet()
+    suspend fun search(
+        context: Context,
+        query: String,
+        noticeLabels: Map<String, String>,
+    ): Map<String, List<MessageSearchHit>> = withContext(Dispatchers.IO) {
+        if (query.isBlank()) return@withContext emptyMap()
         val database = EtaDatabase.get(context.applicationContext)
-        database.withTransaction {
-            val dao = database.conversationDao()
-            // 引用与分块共享读快照；内存仅保留当前块和跨块匹配所需的后缀。
-            searchMessageStreams(dao, query) + dao.searchSystemNotices(matchingNoticeCodes)
-        }
+        database.withTransaction { searchMessages(database.conversationDao(), query, noticeLabels) }
     }
 
-    private suspend fun searchMessageStreams(dao: ConversationDao, query: String): Set<String> {
-        val matches = mutableSetOf<String>()
+    private suspend fun searchMessages(
+        dao: ConversationDao,
+        query: String,
+        noticeLabels: Map<String, String>,
+    ): Map<String, List<MessageSearchHit>> {
+        val matches = mutableMapOf<String, MutableList<MessageSearchHit>>()
         val cancellation = currentCoroutineContext()
         dao.messageSearchCursor().use { cursor ->
             while (cursor.moveToNext()) {
                 cancellation.ensureActive()
-                val conversationId = cursor.getString(1)
-                if (conversationId in matches) continue
+                val id = cursor.getString(0)
                 val type = cursor.getString(2)
-                val contentMatches = type in textMessageTypes &&
-                    dao.openTextStream("conversation_messages", cursor.getString(0), "content", cursor.getString(3))
-                        .reader(Charsets.UTF_8).use { it.containsText(query, cancellation::ensureActive) }
-                val detailMatches = when (type) {
-                    "tool" -> (4..6).any { column -> cursor.getString(column)?.contains(query, ignoreCase = true) == true }
-                    "system_notice" -> cursor.getString(6)?.contains(query, ignoreCase = true) == true
-                    "tool_summary" -> toolNamesMatch(cursor.getString(7), query)
-                    else -> false
+                val content = if (type in textMessageTypes) {
+                    dao.openTextStream("conversation_messages", id, "content", cursor.getString(3))
+                        .reader(Charsets.UTF_8).use { it.findExcerpt(query, cancellation::ensureActive) }
+                } else null
+                val excerpt = content ?: when (type) {
+                    "tool" -> (4..6).firstNotNullOfOrNull { cursor.getString(it)?.searchExcerpt(query) }
+                    "system_notice" -> noticeLabels[cursor.getString(3)] ?: cursor.getString(6)?.searchExcerpt(query)
+                    "tool_summary" -> toolExcerpt(cursor.getString(7), query)
+                    else -> null
                 }
-                if (contentMatches || detailMatches) {
-                    matches += conversationId
-                }
+                if (excerpt != null) matches.getOrPut(cursor.getString(1)) { mutableListOf() }
+                    .add(MessageSearchHit(id, excerpt))
             }
         }
         return matches
     }
 
-    private fun toolNamesMatch(stored: String, query: String): Boolean {
-        val names = try { JSONArray(stored) } catch (_: JSONException) { return false }
-        return (0 until names.length()).any { names.optString(it).contains(query, ignoreCase = true) }
+    private fun toolExcerpt(stored: String, query: String): String? {
+        val names = try { JSONArray(stored) } catch (_: JSONException) { return null }
+        return (0 until names.length()).firstNotNullOfOrNull { names.optString(it).searchExcerpt(query) }
     }
 
-    private fun Reader.containsText(query: String, checkCancelled: () -> Unit): Boolean {
+    private fun Reader.findExcerpt(query: String, checkCancelled: () -> Unit): String? {
         val buffer = CharArray(DEFAULT_BUFFER_SIZE)
         var overlap = ""
         while (true) {
             checkCancelled()
             val count = read(buffer)
-            if (count < 0) return false
+            if (count < 0) return null
             val candidate = overlap + String(buffer, 0, count)
-            if (candidate.contains(query, ignoreCase = true)) return true
+            candidate.searchExcerpt(query)?.let { return it }
             overlap = candidate.takeLast(query.length - 1)
         }
     }

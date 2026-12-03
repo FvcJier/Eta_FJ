@@ -83,6 +83,8 @@ internal fun toolDisplayNameResource(name: String): Int? = when (name) {
     "open_uri" -> R.string.tool_open_uri
     "browser_use" -> R.string.tool_browser_use
     "web_search" -> R.string.tool_web_search
+    io.github.mangi.eta.agent.web.PixivSearch.TOOL_NAME,
+    io.github.mangi.eta.agent.web.ImageSearch.TOOL_NAME -> R.string.image_search_title
     "fetch_url" -> R.string.tool_fetch_url
     "generate_image" -> R.string.tool_generate_image
     "terminal" -> R.string.tool_terminal

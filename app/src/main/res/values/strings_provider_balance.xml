@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="provider_balance_action">Check balance</string>
+    <string name="provider_balance_loading">Checking balance…</string>
+    <string name="provider_balance_account">Account balance</string>
+    <string name="provider_balance_api_key">API key quota</string>
+    <string name="provider_balance_subscription">Subscription quota</string>
+    <string name="provider_balance_value">%1$s: %2$s</string>
+    <string name="provider_balance_unlimited">%1$s: Unlimited</string>
+    <string name="provider_balance_missing">%1$s: Amount unavailable</string>
+    <string name="provider_balance_raw_unit">%1$s quota units</string>
+    <string name="provider_balance_auth_error">The credentials could not be used to check the balance.</string>
+    <string name="provider_balance_network_error">Could not reach the balance service. Check your connection.</string>
+    <string name="provider_balance_response_error">The balance response could not be read.</string>
+    <string name="provider_balance_http_error">Balance query failed (HTTP %1$d).</string>
+    <string name="provider_balance_user_id">Meta API user ID</string>
+    <string name="provider_balance_access_token">System access token</string>
+    <string name="provider_balance_account_hint">Query with the user ID and system access token from Meta API’s profile settings.</string>
+</resources>

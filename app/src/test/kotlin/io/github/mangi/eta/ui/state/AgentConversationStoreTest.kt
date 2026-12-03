@@ -388,6 +388,20 @@ class AgentConversationStoreTest {
     }
 
     @Test
+    fun searchReturnsEachMatchingMessageAndBoundedExcerptsAcrossHistoryPages() = runBlocking {
+        val dao = EtaDatabase.get(context).conversationDao()
+        dao.insertConversations(listOf(ConversationEntity("long", "Long chat", false, createdAt = 1L, updatedAt = 1L)))
+        dao.insertMessages((0 until 1000).map { index ->
+            val content = if (index % 333 == 0) "x".repeat(8190) + "needle at $index" else "Other reply $index"
+            ConversationMessageEntity("m$index", "long", index, "assistant", content)
+        })
+        val hits = io.github.mangi.eta.data.repository.ConversationSearchRepository
+            .search(context, "NEEDLE", emptyMap()).getValue("long")
+        assertEquals(listOf("m0", "m333", "m666", "m999"), hits.map { it.messageId })
+        assertTrue(hits.all { it.excerpt.contains("needle at") && it.excerpt.length < 90 })
+    }
+
+    @Test
     fun searchFindsUnloadedChunkBoundariesAndTreatsSqlWildcardsLiterally() = runBlocking {
         val dao = EtaDatabase.get(context).conversationDao()
         dao.insertConversations(listOf(

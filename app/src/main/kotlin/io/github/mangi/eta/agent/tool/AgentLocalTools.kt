@@ -41,6 +41,8 @@ import io.github.mangi.eta.agent.tool.device.DeviceContextTool
 import io.github.mangi.eta.agent.tool.device.GuiInteractionTools
 import io.github.mangi.eta.agent.tool.device.InvalidToolArgumentException
 import io.github.mangi.eta.agent.web.AgentWebTools
+import io.github.mangi.eta.agent.web.ImageSearch
+import io.github.mangi.eta.agent.web.PixivSearch
 import io.github.mangi.eta.agent.web.WebHttpTransport
 import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.core.AgentLogger
@@ -105,6 +107,7 @@ internal class AgentLocalTools(
     private val guiControl: GuiControlCoordinator.RunControl? = null,
     private val imageBudgetProvider: () -> ModelImageBudget = { ModelImageBudget.DEFAULT },
     browserSession: AgentBrowserSession? = null,
+    private val imageSearchRequest: String? = null,
 ) : AgentModelClient.ToolExecutor, AutoCloseable {
 
     private val closed = AtomicBoolean(false)
@@ -123,8 +126,9 @@ internal class AgentLocalTools(
         foregroundAction = ::executeForegroundIntent,
     )
     private val imageTools = AgentImageTools(context, rootCommandExecutor, rootAvailable, imageBudgetProvider)
+    private val webTransport = WebHttpTransport(AgentHttpClient.client)
     private val webTools = AgentWebTools(
-        transport = WebHttpTransport(AgentHttpClient.client),
+        transport = webTransport,
         localNetworkAccess = { LocalNetworkPermission.accessState(context).name.lowercase(Locale.ROOT) },
         runtimeConfig = { runBlocking { WebToolsSettingsRepository.resolveRuntimeConfig(context) } },
     )
@@ -234,6 +238,16 @@ internal class AgentLocalTools(
                     )
                 }
             }
+            if (AgentToolRequirements.requiresFreshObservation(toolCall.name) &&
+                guiTools.accessibilityConnectionChanged()
+            ) {
+                return@runCatching textResult(
+                    errorResult(
+                        "NO_OBSERVATION",
+                        "无障碍连接已变化，本次动作未执行；请先调用 observe_screen 重新观察",
+                    ),
+                )
+            }
             val preparation = if (AgentToolRequirements.hasForegroundIntentFallback(toolCall.name)) {
                 ToolExecutionDecision.Allow
             } else {
@@ -267,6 +281,15 @@ internal class AgentLocalTools(
                     textResult(appLaunchTools.openUri(args))
                 }
                 "browser_use" -> browserUse(args, toolCall.id)
+                ImageSearch.TOOL_NAME, PixivSearch.TOOL_NAME -> {
+                    if (!browserToolsEnabled()) textResult(errorResult("BROWSER_TOOLS_DISABLED", "请先启用网页搜索、读取与浏览器工具"))
+                    else ImageSearch.execute(
+                        if (toolCall.name == PixivSearch.TOOL_NAME) args.put("source", "pixiv") else args,
+                        isToolEnabled(PixivSearch.TOOL_NAME), webTransport,
+                        webSearch = if (isToolEnabled("web_search")) ({ webTools.execute("web_search", it) }) else null,
+                        requestText = imageSearchRequest,
+                    )
+                }
                 "web_search", "fetch_url" -> {
                     if (!browserToolsEnabled()) textResult(errorResult("BROWSER_TOOLS_DISABLED", "请先启用网页搜索、读取与浏览器工具"))
                     else textResult(webTools.execute(toolCall.name, args))

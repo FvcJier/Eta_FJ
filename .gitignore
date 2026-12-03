@@ -16,6 +16,7 @@
 /app/release/
 captures/
 *.apk
+*.apks
 *.aab
 output-metadata.json
 *.hprof
@@ -24,6 +25,11 @@ output-metadata.json
 *.log
 *.jks
 *.keystore
+*.p12
+*.pfx
+.env
+.env.*
+!.env.example
 keystore.properties
 google-services.json
 

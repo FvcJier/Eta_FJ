@@ -22,6 +22,9 @@ internal data class GeneratedImageActivityPayload(
     val referenceCount: Int = 0,
     val images: List<GeneratedImageItem> = emptyList(),
     val errorMessage: String? = null,
+    val repeatAction: ImageGenAction? = null,
+    val sourceImageIds: List<String> = emptyList(),
+    val outcomeUnknown: Boolean = false,
 ) {
     @Immutable
     @Serializable
@@ -33,10 +36,15 @@ internal data class GeneratedImageActivityPayload(
         val height: Int = 0,
     )
 
-    fun encode(): String = json.encodeToString(this)
+    fun encode(): String {
+        val encoded = json.encodeToString(this)
+        return if (encoded.length <= MAX_WIRE_CHARS || repeatAction == null) encoded
+        else json.encodeToString(copy(repeatAction = null))
+    }
 
     companion object {
         const val VERSION = 1
+        private const val MAX_WIRE_CHARS = 16_000
         private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
         fun decode(raw: String?): GeneratedImageActivityPayload? {

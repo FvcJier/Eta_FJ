@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="provider_balance_action">查詢餘額</string>
+    <string name="provider_balance_loading">正在查詢餘額…</string>
+    <string name="provider_balance_account">帳戶餘額</string>
+    <string name="provider_balance_api_key">API Key 剩餘額度</string>
+    <string name="provider_balance_subscription">訂閱剩餘額度</string>
+    <string name="provider_balance_value">%1$s · %2$s</string>
+    <string name="provider_balance_unlimited">%1$s · 不限額</string>
+    <string name="provider_balance_missing">%1$s · 暫無法取得</string>
+    <string name="provider_balance_raw_unit">%1$s 額度單位</string>
+    <string name="provider_balance_auth_error">憑證無效或沒有餘額查詢權限。</string>
+    <string name="provider_balance_network_error">無法連線到餘額服務，請檢查網路。</string>
+    <string name="provider_balance_response_error">無法讀取服務商傳回的餘額。</string>
+    <string name="provider_balance_http_error">餘額查詢失敗（HTTP %1$d）。</string>
+    <string name="provider_balance_user_id">元衡使用者 ID</string>
+    <string name="provider_balance_access_token">系統存取權杖</string>
+    <string name="provider_balance_account_hint">使用元衡個人設定中的使用者 ID 和系統存取權杖查詢。</string>
+</resources>

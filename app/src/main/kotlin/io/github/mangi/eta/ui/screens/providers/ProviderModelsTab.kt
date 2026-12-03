@@ -192,6 +192,7 @@ internal fun ProviderModelsTab(
     val fetchScope = rememberCoroutineScope()
     val selectedModelId by RuntimeConfigRepository.selectedModelIdFlow().collectAsStateWithLifecycle(initialValue = null)
     var isFetching by remember { mutableStateOf(false) }
+    var showSpeedTest by remember(provider.id) { mutableStateOf(false) }
     var isMutatingModel by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var editingModel by remember { mutableStateOf<Model?>(null) }
@@ -340,6 +341,10 @@ internal fun ProviderModelsTab(
                             summary = customSummary,
                             enabled = !isFetching,
                             onClick = onOpenAddCustomModel,
+                        )
+                        ArrowPreference(
+                            title = stringResource(R.string.model_speed_title),
+                            onClick = { showSpeedTest = true },
                         )
                         val failPrefix = stringResource(R.string.page_fail_3e3c80)
                         message?.let {
@@ -621,6 +626,9 @@ internal fun ProviderModelsTab(
     }
 
     val overlayBackdrop = currentGlassOverlayBackdrop() ?: tabBackdrop
+    if (showSpeedTest) {
+        ModelSpeedTestDialog(provider, overlayBackdrop, onDismiss = { showSpeedTest = false })
+    }
     GlassDialog(
         show = modelPendingDelete != null,
         backdrop = overlayBackdrop,

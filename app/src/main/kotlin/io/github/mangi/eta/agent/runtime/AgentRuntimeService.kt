@@ -225,7 +225,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
                         )
                         return
                     }
-                    ingestRunRequest(incoming, msg.replyTo)
+                    ingestRunRequest(incoming, msg.replyTo, msg.sendingUid == android.os.Process.myUid())
                 }
 
                 AgentRuntimeWire.MSG_CANCEL -> {
@@ -289,6 +289,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
     private fun ingestRunRequest(
         incoming: AgentRuntimeWire.IncomingRunRequest,
         replyTo: Messenger?,
+        isEtaProcess: Boolean,
     ) {
         val run = admitRun(incoming.request, replyTo, incoming) ?: return
         thread(name = "agent-runtime-image-ingest") {
@@ -296,6 +297,11 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
                 run.session.controller.throwIfCancelled()
                 run.awaitPredecessors()
                 val request = AgentRuntimeImageTransfer.materialize(incoming)
+                if (request.operation == AgentRuntimeWire.OP_IMAGE_GEN) {
+                    require(isEtaProcess && request.handoff?.source == AgentRuntimeWire.AGENT_UI_HANDOFF_SOURCE &&
+                        request.imageGenAction != null && request.images.isEmpty()
+                    ) { "Invalid image generation entry" }
+                }
                 if (!AgentRuntimeRequestConfigResolver.requiresRuntimeConfig(request)) {
                     request
                 } else {
@@ -891,7 +897,9 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
             AgentWireText.close(data)
         }
         val run = runId.takeIf(String::isNotBlank)?.let(runs::get)
-        val event = if (run != null && text.isNotBlank()) run.supplement(text) else null
+        val event = if (run != null && run.request.operation != AgentRuntimeWire.OP_IMAGE_GEN && text.isNotBlank()) {
+            run.supplement(text)
+        } else null
         if (run == null || event == null) {
             sendSteerResponse(runId, replyTo, accepted = false)
             return

@@ -96,6 +96,7 @@ internal fun AgentWorkProcess(
     retainedStreamingStates: Map<String, StreamingMarkdownState>,
     modifier: Modifier = Modifier,
     active: Boolean = false,
+    revealSearchHit: Boolean = false,
 ) {
     val running = messages.any { message ->
         (message is ThinkingMessageUi && message.isStreaming) ||
@@ -104,6 +105,7 @@ internal fun AgentWorkProcess(
     val steps = remember(messages) { messages.toWorkSteps() }
     // null 表示自动模式；用户点过之后只认手动选择。
     var manualExpanded by rememberSaveable(id) { mutableStateOf<Boolean?>(null) }
+    androidx.compose.runtime.LaunchedEffect(revealSearchHit) { if (revealSearchHit) manualExpanded = true }
     val onExpandItem = LocalOnChatItemExpand.current
 
     // 以“是否仍是本轮末尾的工作过程”判定收起，而不是 running：思考结束到工具开始之间

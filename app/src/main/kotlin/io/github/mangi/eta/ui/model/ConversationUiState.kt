@@ -14,6 +14,7 @@ data class ConversationSummaryUi(
     val id: String,
     val title: String,
     val preview: String,
+    val hitMessageId: String? = null,
     val timeLabel: String,
     val updatedAtMillis: Long = 0L,
     val mode: ConversationModeUi,

@@ -17,12 +17,12 @@ import io.github.mangi.eta.ui.model.PermissionStatusUi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import io.github.mangi.eta.ui.app.localNetworkPermissionHealthItem
 
-/** 权限健康检查；Root 授权状态变化时自动刷新。 */
+/** 权限健康检查；Root 授权或无障碍连接变化时自动刷新。 */
 internal class PermissionHealthStore(
     context: Context,
     private val scope: CoroutineScope,
@@ -32,13 +32,14 @@ internal class PermissionHealthStore(
     var permissionHealthState by mutableStateOf(PermissionHealthUiState(emptyList()))
         private set
 
+    private var permissionRefreshJob: Job? = null
+
     init {
         scope.launch {
-            RootAccess.state.collectLatest { refreshPermissionHealth() }
+            combine(RootAccess.state, AgentAccessibilityService.connectionToken) { _, _ -> Unit }
+                .collect { refreshPermissionHealth() }
         }
     }
-
-    private var permissionRefreshJob: Job? = null
 
     fun refreshPermissionHealth() {
         permissionRefreshJob?.cancel()
@@ -49,11 +50,15 @@ internal class PermissionHealthStore(
     }
 }
 
-private fun buildPermissionHealthState(context: Context): PermissionHealthUiState {
+internal fun buildPermissionHealthState(context: Context): PermissionHealthUiState {
     val backgroundRunningEnabled = isIgnoringBatteryOptimizations(context)
     val overlayEnabled = Settings.canDrawOverlays(context)
     val appListEnabled = hasAppListAccess(context)
-    val accessibilityEnabled = isAgentAccessibilityEnabled(context) || AgentAccessibilityService.isAvailable()
+    val accessibilityStatus = when {
+        AgentAccessibilityService.isAvailable() -> PermissionStatusUi.Available
+        isAgentAccessibilityEnabled(context) -> PermissionStatusUi.Warning
+        else -> PermissionStatusUi.Missing
+    }
     val rootEnabled = RootAccess.isGranted
     val notificationsEnabled = context.getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled()
     val locationAccess = DeviceLocationProvider.accessState(context)
@@ -141,9 +146,15 @@ private fun buildPermissionHealthState(context: Context): PermissionHealthUiStat
             PermissionHealthItemUi(
                 id = "accessibility",
                 title = context.getString(R.string.state_accessibility_permissions_f80103),
-                summary = "",
-                status = if (accessibilityEnabled) PermissionStatusUi.Available else PermissionStatusUi.Missing,
-                primaryActionLabel = if (accessibilityEnabled) null else context.getString(R.string.state_ui_to_open_13ec17),
+                summary = if (accessibilityStatus == PermissionStatusUi.Warning) {
+                    context.getString(R.string.accessibility_enabled_not_connected)
+                } else "",
+                status = accessibilityStatus,
+                primaryActionLabel = when (accessibilityStatus) {
+                    PermissionStatusUi.Available -> null
+                    PermissionStatusUi.Warning -> context.getString(R.string.state_ui_go_to_settings_1f2998)
+                    else -> context.getString(R.string.state_ui_to_open_13ec17)
+                },
             ),
             PermissionHealthItemUi(
                 id = "notifications",
@@ -167,12 +178,12 @@ private fun isAgentAccessibilityEnabled(context: Context): Boolean {
     val expected = ComponentName(
         context,
         AgentAccessibilityService::class.java,
-    ).flattenToString()
+    )
     val enabledServices = Settings.Secure.getString(
         context.contentResolver,
         Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
     ).orEmpty()
-    return enabledServices.split(':').any { it.equals(expected, ignoreCase = true) }
+    return enabledServices.split(':').any { ComponentName.unflattenFromString(it) == expected }
 }
 
 private fun isIgnoringBatteryOptimizations(context: Context): Boolean {

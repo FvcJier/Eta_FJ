@@ -13,6 +13,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.R
@@ -46,6 +48,8 @@ internal fun ProviderConnectionFields(
     onLogin: () -> Unit,
     onDisconnect: () -> Unit,
     onCancel: () -> Unit,
+    addressFocus: FocusRequester,
+    keyFocus: FocusRequester,
 ) {
     val nameState = rememberDraftTextFieldState(draft.name) { onDraftChange(draft.copy(name = it)) }
     val baseUrlState = rememberDraftTextFieldState(draft.baseUrl) { onDraftChange(draft.copy(baseUrl = it)) }
@@ -136,7 +140,7 @@ internal fun ProviderConnectionFields(
                 lineLimits = TextFieldLineLimits.SingleLine,
                 label = "Base URL",
                 enabled = enabled,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().focusRequester(addressFocus),
             )
             Spacer(modifier = Modifier.height(12.dp))
             SecureTextField(
@@ -152,7 +156,7 @@ internal fun ProviderConnectionFields(
                         )
                     }
                 },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().focusRequester(keyFocus),
             )
             if (isGeminiVertex) {
                 Spacer(modifier = Modifier.height(12.dp))
