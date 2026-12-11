@@ -497,6 +497,12 @@ private fun ProviderConfigTab(
                 )
             }
             SmallTitle(text = stringResource(R.string.ui_system_prompt_word_193981))
+            Text(
+                text = stringResource(R.string.system_prompt_variables),
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 6.dp),
+            )
             TextField(
                 state = rememberDraftTextFieldState(draft.systemPrompt) { onDraftChange(draft.copy(systemPrompt = it)) },
                 lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 4),

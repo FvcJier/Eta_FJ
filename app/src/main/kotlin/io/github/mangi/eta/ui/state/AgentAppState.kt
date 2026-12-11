@@ -2426,8 +2426,9 @@ internal class AgentAppState(
         persistConversations()
     }
 
-    fun regenerateMessage(messageId: String) {
+    fun regenerateMessage(messageId: String, overrideModelId: String? = null) {
         if (homeState.isStreaming || homeState.messageEdit != null || isBranchingCurrentConversation) return
+        if (overrideModelId != null && providers.enabledModel(overrideModelId) == null) return
         val conversationId = selectedConversationId ?: return
         if (homeState.roleplay != null) {
             val target = homeState.messages.filterIsInstance<AgentMessageUi>().firstOrNull { it.id == messageId } ?: return
@@ -2439,6 +2440,7 @@ internal class AgentAppState(
                     pendingRewrites = homeState.roleplayMessages.pendingRewrites + (runId to messageId),
                 )), homeState.reasoningEffort, operation = AgentRuntimeWire.OP_REWRITE_REPLY,
                 rewriteTargetMessageId = messageId,
+                overrideModelId = overrideModelId,
             )
             return
         }
@@ -2470,6 +2472,7 @@ internal class AgentAppState(
                 journal = boundary.journalPrefix,
             ),
             reasoningEffort = homeState.reasoningEffort,
+            overrideModelId = overrideModelId,
         )
     }
 
@@ -2498,10 +2501,11 @@ internal class AgentAppState(
         operation: String = AgentRuntimeWire.OP_CHAT,
         rewriteTargetMessageId: String? = null,
         imageGenAction: ImageGenAction? = null,
+        overrideModelId: String? = null,
     ) {
         if (conversationId in pendingConversationDeletes || !runStore.register(runId, conversationId)) return
         // 发送即绑定：会话记住本轮实际使用的模型，回落到默认模型时也随之更新。
-        val runModelId = state.effectiveModelId
+        val runModelId = overrideModelId ?: state.effectiveModelId
         val runReasoningEffort = providers.enabledModel(runModelId)?.let { (provider, model) ->
             RuntimeConfigRepository.reasoningCapabilities(provider, model)?.normalize(reasoningEffort)
         } ?: ReasoningEffort.OFF
@@ -2509,7 +2513,7 @@ internal class AgentAppState(
         updateConversation(
             conversationId,
             state.copy(
-                modelId = runModelId,
+                modelId = if (overrideModelId == null) runModelId else state.modelId,
                 isStreaming = true,
                 history = if (operation == AgentRuntimeWire.OP_REWRITE_REPLY) state.history else history + listOfNotNull(userHistoryMessage),
                 journal = state.journal.ifEmpty { state.history } + listOfNotNull(userHistoryMessage),
@@ -2569,7 +2573,11 @@ internal class AgentAppState(
             val config = if (imageGenAction != null) AgentModelClient.ModelConfig(
                 baseUrl = "", apiKey = "", model = "", systemPrompt = "",
                 browserTools = false, deviceDirectTools = false, autoCompactionEnabled = false,
-            ) else RuntimeConfigRepository.runtimeConfigFor(runModelId)?.copy(
+            ) else (if (overrideModelId == null) {
+                RuntimeConfigRepository.runtimeConfigFor(runModelId)
+            } else {
+                RuntimeConfigRepository.readOnlyRuntimeConfigFor(overrideModelId)
+            })?.copy(
                 terminalTools = agentBooleanForUi(Prefs.Keys.AGENT_TERMINAL_TOOLS),
                 browserTools = agentBooleanForUi(Prefs.Keys.AGENT_BROWSER_TOOLS),
                 deviceDirectTools = agentBooleanForUi(Prefs.Keys.AGENT_DEVICE_DIRECT_TOOLS),

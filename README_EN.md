@@ -2,7 +2,7 @@
 
 [简体中文](README.md) | **English**
 
-Eta FJ is an unofficial Android fork of [Mangi-11/Eta](https://github.com/Mangi-11/Eta), based on upstream commit [`33be0314`](https://github.com/Mangi-11/Eta/commit/33be0314b1cbbfdc93504b26425d48f937b9db80). It supports ARM64 devices running Android 14 or later.
+Eta FJ is an unofficial Android fork of [Mangi-11/Eta](https://github.com/Mangi-11/Eta), based on upstream commit [`3dc41f20`](https://github.com/Mangi-11/Eta/commit/3dc41f20b51510322d10971285267c23f22bfae6). It supports ARM64 devices running Android 14 or later.
 
 [Eta FJ Releases](https://github.com/FvcJier/Eta_FJ/releases) · [Build locally](#build-locally) · [Device support and permissions](docs/ROOTLESS_SUPPORT.md)
 
@@ -18,14 +18,18 @@ Eta FJ is an unofficial Android fork of [Mangi-11/Eta](https://github.com/Mangi-
 
 ### New in v4.1
 
+- **Chat** · Regenerate one reply with a different model. Use a solid color, a preset, or a personal photo as the chat wallpaper and adjust blur and message card opacity. The main settings list uses text-only entries.
+
 - **Model reliability** · Backup-model failover chain, a stable OpenAI prompt cache key, and layered compaction that trims tool results first.
 - **Usage and budget** · Cost ledger per provider and model, price overrides, and daily or monthly budgets that warn or block.
 - **Long-term memory** · Structured fact store, post-turn extraction with confirmation, and local BM25 retrieval.
-- **Conversation organization** · Folders, tags, archiving and batch actions, quoted replies, and in-message keyword highlighting.
+- **Conversation organization** · Folders, tags, archiving and batch actions, quoted replies, in-message keyword highlighting, and bulk message deletion.
 - **Backup and export** · Passphrase-encrypted backups, per-domain selective export, and single-conversation HTML export.
 - **Multimodal attachments** · Video attachments (native upload or local frame sampling) and PDF/Office document parsing.
 - **Security and entry points** · App lock, outbound domain confirmation, launcher shortcuts, a Quick Settings tile, and a home-screen widget.
-- **Voice** · Always-on wake word listening.
+- **Voice** · Optional wake word listening, off by default.
+
+This update also brings collapsible projects with working directories, per-model protocol and endpoint settings, a local MCP service, UI scaling, and layouts for Android tablets and landscape mode.
 
 ## Upstream features
 
@@ -111,7 +115,7 @@ See [Device Support & Permissions](docs/ROOTLESS_SUPPORT.md) for full details.
 
 ## Getting Started
 
-The first public Eta FJ APK is in preparation. It will be available from [Eta FJ Releases](https://github.com/FvcJier/Eta_FJ/releases). Its package ID is `io.github.fvcjier.etafj`, so it can be installed alongside upstream Eta. Data from upstream Eta stays in that installation.
+Download the signed APK from [Eta FJ Releases](https://github.com/FvcJier/Eta_FJ/releases). Its package ID is `io.github.fvcjier.etafj`, so it can be installed alongside upstream Eta. Data from upstream Eta stays in that installation.
 
 1. After installing Eta FJ, open **Model providers** to configure an API key (or sign in with Codex / Grok) and add a model.
 2. Open **Permissions** to grant the permissions you need, and enable autostart and lock Eta in Recents in your system settings.

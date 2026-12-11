@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_regenerate_with_model">Regenerate with another model</string>
+    <string name="system_prompt_variables">Use {{model}} for the model ID and {{time}} for the sending time with time zone.</string>
+</resources>

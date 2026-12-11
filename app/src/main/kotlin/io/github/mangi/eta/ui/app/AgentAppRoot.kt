@@ -42,6 +42,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.DpSize
+import io.github.mangi.eta.ui.components.ModelPickerSheetContent
+import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -350,6 +353,7 @@ fun AgentAppRoot(
     var projectDeleteTarget by remember { mutableStateOf<Project?>(null) }
     var messageDeleteTarget by remember { mutableStateOf<MessageMutationTarget?>(null) }
     var messageRegenerateTarget by remember { mutableStateOf<MessageMutationTarget?>(null) }
+    var regenerateModelTarget by remember { mutableStateOf<String?>(null) }
     val conversationExportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/markdown"),
     ) { uri ->
@@ -1189,6 +1193,11 @@ fun AgentAppRoot(
                                     messageRegenerateTarget = MessageMutationTarget(action.id, impact.laterTurnCount)
                                 }
                             }
+                            is AgentHomeAction.RegenerateWithModel -> {
+                                if (agentState.messageRevisionImpact(action.id) != null) {
+                                    regenerateModelTarget = action.id
+                                }
+                            }
                             is AgentHomeAction.BranchConversation ->
                                 agentState.branchConversation(action.conversationId, action.messageId)
                             is AgentHomeAction.SelectReplyCandidate -> agentState.selectReplyCandidate(action.id, action.index)
@@ -1631,6 +1640,35 @@ fun AgentAppRoot(
         )
     }
 
+    GlassBottomSheet(
+        show = regenerateModelTarget != null,
+        backdrop = sceneBackdrop,
+        progressiveBlur = false,
+        title = stringResource(R.string.chat_regenerate_with_model),
+        onDismissRequest = { regenerateModelTarget = null },
+        insideMargin = DpSize(0.dp, 0.dp),
+    ) { _ ->
+        ModelPickerSheetContent(
+            pickerState = agentState.modelPickerState,
+            selectedModelId = null,
+            followOption = null,
+            onSelectModel = { modelId ->
+                val messageId = regenerateModelTarget
+                regenerateModelTarget = null
+                if (modelId != null && messageId != null) {
+                    val impact = agentState.messageRevisionImpact(messageId)
+                    if (impact != null) {
+                        if (agentState.homeState.roleplay != null || impact.laterTurnCount == 0) {
+                            agentState.regenerateMessage(messageId, modelId)
+                        } else {
+                            messageRegenerateTarget = MessageMutationTarget(messageId, impact.laterTurnCount, modelId)
+                        }
+                    }
+                }
+            },
+        )
+    }
+
     var retainedRegenerate by remember { mutableStateOf<MessageMutationTarget?>(null) }
     messageRegenerateTarget?.let { retainedRegenerate = it }
     val regenerateSummary = retainedRegenerate?.let { target ->
@@ -1658,7 +1696,7 @@ fun AgentAppRoot(
             onCancel = { messageRegenerateTarget = null },
             onConfirm = {
                 retainedRegenerate?.let { target ->
-                    agentState.regenerateMessage(target.messageId)
+                    agentState.regenerateMessage(target.messageId, target.overrideModelId)
                 }
                 messageRegenerateTarget = null
             },
@@ -1847,6 +1885,7 @@ private data class MoveToProjectRequest(
 private data class MessageMutationTarget(
     val messageId: String,
     val laterTurnCount: Int,
+    val overrideModelId: String? = null,
 )
 
 private val InstantNavTransition: NavTransition = navGraphicsTransition(

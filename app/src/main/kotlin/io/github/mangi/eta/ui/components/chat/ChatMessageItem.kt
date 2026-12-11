@@ -120,6 +120,7 @@ import top.yukonga.miuix.kmp.basic.TooltipDefaults
 import top.yukonga.miuix.kmp.basic.rememberTooltipState
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.MultiSelect
+import top.yukonga.miuix.kmp.icon.symbol.SwapSmallWindows
 import top.yukonga.miuix.kmp.icon.symbol.Notes
 import top.yukonga.miuix.kmp.icon.symbol.Ai
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
@@ -303,6 +304,7 @@ internal fun ChatMessageItem(
     onEditMessage: (String) -> Unit = {},
     onDeleteMessage: (String) -> Unit = {},
     onRegenerateMessage: (String) -> Unit = {},
+    onRegenerateWithModel: ((String) -> Unit)? = null,
     onBranchMessage: (String) -> Unit = {},
     onSelectReplyCandidate: (String, Int) -> Unit = { _, _ -> },
     onGeneratedImageAction: ((String) -> Unit)? = null,
@@ -351,6 +353,7 @@ internal fun ChatMessageItem(
             messageActionsEnabled = messageActionsEnabled,
             onDelete = { onDeleteMessage(message.id) },
             onRegenerate = { onRegenerateMessage(message.id) },
+            onRegenerateWithModel = onRegenerateWithModel?.let { action -> { action(message.id) } },
             onEdit = { onEditMessage(message.id) },
             onSelectCandidate = { onSelectReplyCandidate(message.id, it) },
             onQuote = { onQuoteMessage(message.id) },
@@ -1042,6 +1045,7 @@ private fun ContextCompactionMarker(
 // ── Agent 结果 ───────────────────────────────────────────────────────
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun AgentMessageBlock(
     message: AgentMessageUi,
     allowSpeech: Boolean = false,
@@ -1054,6 +1058,7 @@ private fun AgentMessageBlock(
     messageActionsEnabled: Boolean,
     onDelete: () -> Unit,
     onRegenerate: () -> Unit,
+    onRegenerateWithModel: (() -> Unit)? = null,
     onEdit: () -> Unit = {},
     onSelectCandidate: (Int) -> Unit = {},
     onQuote: () -> Unit = {},
@@ -1180,14 +1185,15 @@ private fun AgentMessageBlock(
             enter = fadeIn(tween(160)) + expandVertically(tween(160), expandFrom = Alignment.Top),
             exit = fadeOut(tween(120)) + shrinkVertically(tween(120), shrinkTowards = Alignment.Top),
         ) {
-            Row(
+            FlowRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     // 抵消首个按钮的内部水平留白，使图标与上方正文及工作过程图标共用左侧中心线。
                     .offset(x = -AnswerActionCenterOffset)
                     .padding(top = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 AnswerActionButton(
                     icon = if (copied) ChatActionIcons.Check else ChatActionIcons.Copy,
@@ -1242,6 +1248,17 @@ private fun AgentMessageBlock(
                             onClick = onRegenerate,
                             enabled = messageActionsEnabled,
                         )
+                    }
+                    onRegenerateWithModel?.let { selectModel ->
+                        val label = stringResource(R.string.chat_regenerate_with_model)
+                        TooltipBox(text = label, enabled = messageActionsEnabled) {
+                            AnswerActionButton(
+                                icon = MiuixIcons.Symbol.SwapSmallWindows,
+                                contentDescription = label,
+                                onClick = selectModel,
+                                enabled = messageActionsEnabled,
+                            )
+                        }
                     }
                     TooltipBox(text = stringResource(R.string.ui_delete_3755f5), enabled = messageActionsEnabled) {
                         AnswerActionButton(

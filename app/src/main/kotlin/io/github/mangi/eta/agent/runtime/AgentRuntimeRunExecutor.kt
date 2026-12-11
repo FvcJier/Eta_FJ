@@ -7,6 +7,7 @@ import io.github.mangi.eta.agent.armor.ArmorPrompt
 import io.github.mangi.eta.agent.browser.BrowserSessionRegistry
 import io.github.mangi.eta.agent.model.AgentConversationCodec
 import io.github.mangi.eta.agent.model.AgentMessage
+import io.github.mangi.eta.agent.model.SystemPromptTemplate
 import io.github.mangi.eta.agent.model.catalog.AgentConversationToolCatalog
 import io.github.mangi.eta.agent.model.failover.ModelFailoverChain
 import io.github.mangi.eta.agent.tool.chat.ConversationHistoryTool
@@ -127,6 +128,11 @@ internal class AgentRuntimeRunExecutor(
         // 失败清理需要在 try 外拿到会话 id。
         var memoryConversationId: String? = null
         val isChat = request.operation == AgentRuntimeWire.OP_CHAT
+        val promptConfig = if (isChat || request.operation == AgentRuntimeWire.OP_REWRITE_REPLY) {
+            SystemPromptTemplate.resolve(request.config)
+        } else {
+            request.config
+        }
         val usageQueue = if (isChat) Channel<UsageRecord>(Channel.UNLIMITED) else null
         val usageWriter = usageQueue?.let { queue ->
             launch(start = CoroutineStart.UNDISPATCHED) {
@@ -444,11 +450,12 @@ internal class AgentRuntimeRunExecutor(
                 configProvider = { forked ->
                     val rawSubagentConfig = runBlocking {
                         RuntimeConfigRepository.subagentRuntimeConfig(
-                            primaryConfig = request.config,
+                            primaryConfig = promptConfig,
                             forked = forked,
                         )
                     }
-                    AgentRuntimePolicy.constrain(rawSubagentConfig, currentPermissions())
+                    val subagentConfig = if (forked) rawSubagentConfig else SystemPromptTemplate.resolve(rawSubagentConfig)
+                    AgentRuntimePolicy.constrain(subagentConfig, currentPermissions())
                 },
                 capabilitiesProvider = { AgentToolCapabilities.capture(appContext) },
                 scopedToolsFactory = { subagentId, childController, resourceScope ->
@@ -613,7 +620,7 @@ internal class AgentRuntimeRunExecutor(
                     session.updateTranscript(direct.transcript)
                 }
             } else AgentModelClient.complete(
-                config = request.config,
+                config = promptConfig,
                 sessionId = request.effectiveModelSessionId,
                 operationId = request.runId,
                 initialUserMessageId = uiPayload?.promptMessageId(request.runId) ?: "user-${request.runId}",

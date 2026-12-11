@@ -1,19 +1,5 @@
 package io.github.mangi.eta.ui.screens.settings
 
-import io.github.mangi.eta.ui.components.rememberSymbolVector
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.AuthenticityCheck
-import top.yukonga.miuix.kmp.icon.symbol.Folder
-import top.yukonga.miuix.kmp.icon.symbol.GlobalVpn
-import top.yukonga.miuix.kmp.icon.symbol.Link
-import top.yukonga.miuix.kmp.icon.symbol.Lock
-import top.yukonga.miuix.kmp.icon.symbol.Maintenance
-import top.yukonga.miuix.kmp.icon.symbol.PrivacySecurity
-import top.yukonga.miuix.kmp.icon.symbol.Processor
-import top.yukonga.miuix.kmp.icon.symbol.SoundWave
-import top.yukonga.miuix.kmp.icon.symbol.SwapSmallWindows
-import top.yukonga.miuix.kmp.icon.symbol.SystemUpdate
-import top.yukonga.miuix.kmp.icon.symbol.Wallet
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -490,13 +476,11 @@ private fun SettingsPageContent(
                 ArrowPreference(
                     title = stringResource(R.string.v41_memory_facts_title),
                     summary = stringResource(R.string.v41_memory_facts_summary),
-                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.AuthenticityCheck)) },
                     onClick = { onNavigate(AppRoute.MemoryFacts) },
                 )
                 ArrowPreference(
                     title = stringResource(R.string.v41_organize_title),
                     summary = stringResource(R.string.v41_organize_summary),
-                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Folder)) },
                     onClick = { onNavigate(AppRoute.ConversationOrganize) },
                 )
             }
@@ -510,13 +494,11 @@ private fun SettingsPageContent(
                 ArrowPreference(
                     title = stringResource(R.string.v41_model_failover_title),
                     summary = stringResource(R.string.v41_model_failover_summary),
-                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.SwapSmallWindows)) },
                     onClick = { onNavigate(AppRoute.ModelFailoverSettings) },
                 )
                 ArrowPreference(
                     title = stringResource(R.string.v41_usage_title),
                     summary = stringResource(R.string.v41_usage_summary),
-                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Wallet)) },
                     onClick = { onNavigate(AppRoute.UsageSettings) },
                 )
             }
@@ -559,7 +541,6 @@ private fun SettingsPageContent(
                 ArrowPreference(
                     title = stringResource(R.string.armor_settings_title),
                     summary = stringResource(R.string.armor_settings_summary),
-                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.PrivacySecurity)) },
                     onClick = { onNavigate(AppRoute.ArmorSettings) },
                 )
             }
@@ -602,7 +583,6 @@ private fun SettingsPageContent(
                 ArrowPreference(
                     title = stringResource(R.string.v41_attachment_title),
                     summary = stringResource(R.string.v41_attachment_summary),
-                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Link)) },
                     onClick = { onNavigate(AppRoute.AttachmentSettings) },
                 )
             }
@@ -616,13 +596,11 @@ private fun SettingsPageContent(
                 ArrowPreference(
                     title = stringResource(R.string.v41_security_title),
                     summary = stringResource(R.string.v41_security_summary),
-                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Lock)) },
                     onClick = { onNavigate(AppRoute.SecuritySettings) },
                 )
                 ArrowPreference(
                     title = stringResource(R.string.v41_wake_word_title),
                     summary = stringResource(R.string.v41_wake_word_summary),
-                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.SoundWave)) },
                     onClick = { onNavigate(AppRoute.WakeWordSettings) },
                 )
             }
@@ -780,7 +758,6 @@ private fun SettingsPageContent(
                     ArrowPreference(
                         title = stringResource(R.string.ui_about_update_title),
                         summary = if (checkingUpdate) stringResource(R.string.ui_about_update_checking) else null,
-                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.SystemUpdate), enabled = !checkingUpdate) },
                         enabled = !checkingUpdate,
                         onClick = checkForUpdate,
                     )
@@ -788,13 +765,11 @@ private fun SettingsPageContent(
                 if (EtaForkRepository.ISSUES_ENABLED) {
                     ArrowPreference(
                         title = stringResource(R.string.ui_about_feedback_title),
-                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Maintenance)) },
                         onClick = { openUrl(EtaForkRepository.ISSUES_URL) },
                     )
                 }
                 ArrowPreference(
                     title = stringResource(R.string.ui_about_github_star_title),
-                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Processor)) },
                     onClick = { openUrl(EtaForkRepository.SOURCE_URL) },
                 )
             }
@@ -818,7 +793,6 @@ private fun PixivSearchPreference(context: Context, prefs: SharedPreferences?) {
         summary = stringResource(R.string.pixiv_search_proxy_hint),
         checked = checked,
         enabled = prefs != null,
-        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.GlobalVpn), enabled = prefs != null) },
         onCheckedChange = { enabled ->
             if (Prefs.setToolEnabled(PixivSearch.TOOL_NAME, enabled)) checked = enabled
             else Toast.makeText(context, R.string.settings_write_failed, Toast.LENGTH_SHORT).show()
