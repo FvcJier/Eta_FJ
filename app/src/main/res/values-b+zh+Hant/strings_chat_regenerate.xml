@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_regenerate_with_model">換模型重答</string>
+    <string name="system_prompt_variables">{{model}} 代表模型 ID，{{time}} 代表傳送時間（含時區）。</string>
+</resources>

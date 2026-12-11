@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_wallpaper_title">Chat wallpaper</string>
+    <string name="chat_wallpaper_background">Background</string>
+    <string name="chat_wallpaper_disabled">Off</string>
+    <string name="chat_wallpaper_solid">Solid</string>
+    <string name="chat_wallpaper_sky">Sky</string>
+    <string name="chat_wallpaper_sage">Sage</string>
+    <string name="chat_wallpaper_custom">Custom photo</string>
+    <string name="chat_wallpaper_change_image">Choose another photo</string>
+    <string name="chat_wallpaper_blur">Blur · %1$d</string>
+    <string name="chat_wallpaper_opacity">Message opacity · %1$d%%</string>
+    <string name="chat_wallpaper_import_failed">Could not use this photo</string>
+</resources>

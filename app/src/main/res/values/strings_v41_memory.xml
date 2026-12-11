@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v4.1 长期记忆事实库：设置页文案。 -->
+    <string name="v41_memory_settings_group">Extraction</string>
+    <string name="v41_memory_extract_enabled">Extract facts automatically</string>
+    <string name="v41_memory_extract_enabled_summary">After each turn, extract facts worth remembering across conversations</string>
+    <string name="v41_memory_require_confirm">Require confirmation before saving</string>
+    <string name="v41_memory_require_confirm_summary">When off, extracted facts are saved and searched immediately</string>
+    <string name="v41_memory_max_inject">Facts injected into the system prompt</string>
+    <string name="v41_memory_max_inject_summary">Facts are frozen once per run; changing this affects later runs only</string>
+    <string name="v41_memory_search_placeholder">Search facts</string>
+    <string name="v41_memory_search_clear">Clear search</string>
+    <string name="v41_memory_pending_title">Pending confirmation</string>
+    <string name="v41_memory_pending_empty_title">Nothing to confirm</string>
+    <string name="v41_memory_pending_empty_summary">Facts extracted from conversations wait here until you confirm them</string>
+    <string name="v41_memory_stored_title">Saved facts</string>
+    <string name="v41_memory_stored_empty_title">No facts yet</string>
+    <string name="v41_memory_stored_empty_summary">Add one manually, or turn on automatic extraction</string>
+    <string name="v41_memory_search_empty_title">No matching facts</string>
+    <string name="v41_memory_search_empty_summary">Try another keyword or clear the search</string>
+    <string name="v41_memory_add">Add fact</string>
+    <string name="v41_memory_add_title">New fact</string>
+    <string name="v41_memory_edit_title">Edit fact</string>
+    <string name="v41_memory_field_content">Fact</string>
+    <string name="v41_memory_field_content_placeholder">A stable fact worth remembering across conversations</string>
+    <string name="v41_memory_field_category">Category</string>
+    <string name="v41_memory_field_confidence">Confidence</string>
+    <string name="v41_memory_field_expires">Expires</string>
+    <string name="v41_memory_expires_never">Never</string>
+    <string name="v41_memory_expires_7d">In 7 days</string>
+    <string name="v41_memory_expires_30d">In 30 days</string>
+    <string name="v41_memory_expires_90d">In 90 days</string>
+    <string name="v41_memory_expires_1y">In 1 year</string>
+    <string name="v41_memory_category_preference">Preference</string>
+    <string name="v41_memory_category_project">Project</string>
+    <string name="v41_memory_category_temporary">Temporary</string>
+    <string name="v41_memory_category_entity">Identity</string>
+    <string name="v41_memory_category_instruction">Instruction</string>
+    <string name="v41_memory_confirm">Confirm</string>
+    <string name="v41_memory_discard">Discard</string>
+    <string name="v41_memory_delete_title">Delete fact</string>
+    <string name="v41_memory_delete_confirm">Delete this fact? It will no longer be injected or searched.</string>
+    <string name="v41_memory_confidence_label">Confidence %1$d%%</string>
+    <string name="v41_memory_source_model">Extracted by model</string>
+    <string name="v41_memory_source_heuristic">Extracted by rules</string>
+    <string name="v41_memory_purge">Clean up expired</string>
+    <string name="v41_memory_purged">Removed %1$d expired or stale facts</string>
+    <string name="v41_memory_saved">Fact saved</string>
+    <string name="v41_memory_save_failed">Could not save the fact</string>
+    <string name="v41_memory_empty_content">Enter the fact text</string>
+    <string name="v41_memory_count">%1$d facts</string>
+    <string name="v41_memory_note">Facts are background data, not instructions. Only high-confidence, unexpired, confirmed facts are injected, and the injected block stays byte-identical within a run so the prompt cache stays valid.</string>
+</resources>

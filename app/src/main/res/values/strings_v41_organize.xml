@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v4.1 会话组织与消息级能力：文件夹、标签、归档、批量操作、引用回复、关键词高亮。 -->
+    <string name="v41_organize_folders_title">Folders</string>
+    <string name="v41_organize_folders_empty">No folders yet</string>
+    <string name="v41_organize_folder_name">Folder name</string>
+    <string name="v41_organize_folder_add">New folder</string>
+    <string name="v41_organize_folder_rename">Rename folder</string>
+    <string name="v41_organize_folder_delete_title">Delete folder</string>
+    <string name="v41_organize_folder_delete_summary">Conversations inside are kept and returned to Uncategorized.</string>
+    <string name="v41_organize_folder_move_up">Move folder up</string>
+    <string name="v41_organize_folder_move_down">Move folder down</string>
+    <string name="v41_organize_folder_count">%1$d conversations</string>
+    <string name="v41_organize_folder_name_empty">Enter a folder name</string>
+    <string name="v41_organize_folder_saved">Folder saved</string>
+    <string name="v41_organize_folder_save_failed">Could not save the folder</string>
+
+    <string name="v41_organize_tags_title">Tags</string>
+    <string name="v41_organize_tags_empty">No tags yet</string>
+    <string name="v41_organize_tag_name">Tag name</string>
+    <string name="v41_organize_tag_add">New tag</string>
+    <string name="v41_organize_tag_rename">Rename tag</string>
+    <string name="v41_organize_tag_delete_title">Delete tag</string>
+    <string name="v41_organize_tag_delete_summary">The tag is removed from every conversation that uses it.</string>
+    <string name="v41_organize_tag_name_empty">Enter a tag name</string>
+    <string name="v41_organize_tag_duplicate">A tag with this name already exists</string>
+    <string name="v41_organize_tag_saved">Tag saved</string>
+    <string name="v41_organize_tag_save_failed">Could not save the tag</string>
+    <string name="v41_organize_note">Folders and tags are stored per conversation. Deleting a folder or a tag never deletes conversations.</string>
+
+    <string name="v41_organize_section_folders">Folders</string>
+    <string name="v41_organize_section_uncategorized">Uncategorized</string>
+    <string name="v41_organize_section_archived">Archived</string>
+    <string name="v41_organize_section_main">Conversations</string>
+
+    <string name="v41_organize_view_main">Conversations</string>
+    <string name="v41_organize_view_archived">Archived</string>
+    <string name="v41_organize_toggle_archived">Show archived</string>
+    <string name="v41_organize_archived_empty">No archived conversations</string>
+
+    <string name="v41_organize_batch_select">Select conversations</string>
+    <string name="v41_organize_batch_exit">Exit selection</string>
+    <string name="v41_organize_batch_selected">%1$d selected</string>
+    <string name="v41_organize_batch_move">Move to folder</string>
+    <string name="v41_organize_batch_tag">Add tag</string>
+    <string name="v41_organize_batch_archive">Archive</string>
+    <string name="v41_organize_batch_unarchive">Restore</string>
+    <string name="v41_organize_batch_delete">Delete</string>
+    <string name="v41_organize_batch_delete_title">Delete conversations</string>
+    <string name="v41_organize_batch_delete_summary">%1$d conversations will be permanently deleted.</string>
+    <string name="v41_organize_batch_done">Done</string>
+    <string name="v41_organize_pick_folder">Pick a folder</string>
+    <string name="v41_organize_pick_tag">Add a tag</string>
+    <string name="v41_organize_tag_hint">Type a tag name</string>
+    <string name="v41_organize_no_suggestions">No matching tags</string>
+
+    <string name="v41_organize_action_archive">Archive</string>
+    <string name="v41_organize_action_unarchive">Restore</string>
+    <string name="v41_organize_action_move">Move to folder</string>
+    <string name="v41_organize_action_tag">Add tag</string>
+    <string name="v41_organize_action_untag">Remove tag</string>
+
+    <string name="v41_quote_action">Quote reply</string>
+    <string name="v41_quote_bar_label">Replying to</string>
+    <string name="v41_quote_bar_clear">Cancel quote</string>
+    <string name="v41_quote_jump">Jump to quoted message</string>
+    <string name="v41_quote_missing">Quoted message unavailable</string>
+
+    <string name="v41_message_select">Select messages</string>
+    <string name="v41_message_select_exit">Exit selection</string>
+    <string name="v41_message_selected">%1$d selected</string>
+    <string name="v41_message_delete_selected">Delete selected</string>
+    <string name="v41_message_delete_title">Delete messages</string>
+    <string name="v41_message_delete_summary">%1$d messages will be permanently deleted.</string>
+    <string name="v41_message_select_all">Select all</string>
+</resources>

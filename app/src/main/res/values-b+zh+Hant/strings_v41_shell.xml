@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v4.1 整合層：路由標題與設定入口。各域自己的文案在各自的 strings_v41_*.xml。 -->
+    <string name="v41_model_failover_title">模型故障轉移</string>
+    <string name="v41_model_failover_summary">備用模型、提示快取鍵與分層壓縮</string>
+    <string name="v41_usage_title">用量與預算</string>
+    <string name="v41_usage_summary">花費台帳、模型單價與預算上限</string>
+    <string name="v41_memory_facts_title">記憶事實</string>
+    <string name="v41_memory_facts_summary">自動擷取、確認入庫與檢索</string>
+    <string name="v41_organize_title">資料夾與標籤</string>
+    <string name="v41_organize_summary">分組、封存與批次管理對話</string>
+    <string name="v41_security_title">安全</string>
+    <string name="v41_security_summary">應用鎖與外發網域確認</string>
+    <string name="v41_attachment_title">附件</string>
+    <string name="v41_attachment_summary">影片附件與文件預解析</string>
+    <string name="v41_wake_word_title">喚醒詞</string>
+    <string name="v41_wake_word_summary">常駐監聽喚醒詞</string>
+    <string name="v41_section_reliability">可靠性與花費</string>
+    <string name="v41_section_organize">對話與記憶</string>
+    <string name="v41_section_security">安全與入口</string>
+</resources>

@@ -1,7 +1,7 @@
 package io.github.mangi.eta.agent.model.provider
 
 import com.sun.net.httpserver.HttpServer
-import io.github.mangi.eta.agent.model.AgentConversationCodec
+import io.github.mangi.eta.agent.model.AgentMessage
 import io.github.mangi.eta.agent.model.provider.openai.OpenAiChatCompletionsProvider
 import io.github.mangi.eta.agent.runtime.AgentTokenUsage
 import io.github.mangi.eta.data.model.Model
@@ -63,7 +63,7 @@ class ModelSpeedTestTest {
                 assertTrue(run.firstTextMs != null)
 
                 val chat = OpenAiChatCompletionsProvider.buildRequestJson(
-                    config, JSONArray().put(AgentConversationCodec.userTextMessage("Test")), JSONArray(),
+                    config, listOf(AgentMessage.userText("Test")),
                 )
                 assertEquals("high", chat.optString("reasoning_effort"))
                 assertFalse(chat.has("max_tokens"))

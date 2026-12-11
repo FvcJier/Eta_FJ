@@ -22,6 +22,8 @@ internal data class AgentChatUiState(
     val availableReasoningEfforts: List<ReasoningEffort> = emptyList(),
     val pendingImages: List<PendingImageUi> = emptyList(),
     val pendingFileReferences: List<PendingFileReferenceUi> = emptyList(),
+    /** 待发送的引用回复；null 表示当前没有引用。发送后写入 UserMessageUi 并清空。 */
+    val pendingQuote: PendingQuoteUi? = null,
     val queuedMessages: List<QueuedMessageUi> = emptyList(),
     val inputSyncVersion: Int = 0,
     val focusInputOnSync: Boolean = true,
@@ -58,7 +60,23 @@ data class UserMessageUi(
     val content: String,
     val images: List<String> = emptyList(),
     val isEdited: Boolean = false,
+    /** 引用回复：指向被引用的消息 ID；null 表示普通消息。 */
+    val quoteMessageId: String? = null,
+    /** 引用内容的短摘录，随消息保存，引用目标被删后仍能显示。 */
+    val quoteExcerpt: String = "",
 ) : AgentChatMessageUi
+
+/**
+ * 输入框上方的引用条：被引用消息的 ID 与截断后的摘录。
+ *
+ * 摘录在选定引用时就截断到 160 字，发送时原样写入 [UserMessageUi.quoteExcerpt]，
+ * 因此引用目标被删除后仍能显示内容。
+ */
+@Immutable
+data class PendingQuoteUi(
+    val messageId: String,
+    val excerpt: String,
+)
 
 @Immutable
 data class MessageSourceUi(

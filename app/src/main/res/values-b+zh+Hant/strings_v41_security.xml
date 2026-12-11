@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v4.1 安全：應用鎖與外發網域確認。鍵名與英文、簡體保持一致。 -->
+    <string name="v41_security_lock_group">應用鎖</string>
+    <string name="v41_security_lock_enabled_title">應用鎖</string>
+    <string name="v41_security_lock_enabled_summary">再次開啟 Eta 前要求輸入裝置 PIN、圖形或密碼</string>
+    <string name="v41_security_lock_grace_title">寬限時間</string>
+    <string name="v41_security_lock_grace_immediate">立即鎖定</string>
+    <string name="v41_security_lock_grace_15s">15 秒</string>
+    <string name="v41_security_lock_grace_30s">30 秒</string>
+    <string name="v41_security_lock_grace_60s">1 分鐘</string>
+    <string name="v41_security_lock_grace_300s">5 分鐘</string>
+    <string name="v41_security_lock_status_title">鎖定狀態</string>
+    <string name="v41_security_lock_status_locked">已鎖定</string>
+    <string name="v41_security_lock_status_unlocked">已解鎖</string>
+    <string name="v41_security_lock_status_disabled">已關閉</string>
+    <string name="v41_security_lock_status_no_credential">本機未設定鎖屏憑據</string>
+    <string name="v41_security_lock_status_no_credential_summary">請先在系統設定裡設定 PIN、圖形或密碼，再開啟應用鎖</string>
+    <string name="v41_security_lock_now">立即鎖定</string>
+    <string name="v41_security_lock_prompt_title">解鎖 Eta</string>
+    <string name="v41_security_lock_prompt_description">確認裝置憑據後繼續</string>
+    <string name="v41_security_lock_no_credential">本機沒有鎖屏憑據，Eta 無法驗證身分。請先設定 PIN、圖形或密碼，或關閉應用鎖。</string>
+    <string name="v41_security_lock_retry">解鎖</string>
+    <string name="v41_security_lock_disable">關閉應用鎖</string>
+    <string name="v41_security_lock_exit">離開 Eta</string>
+    <string name="v41_security_lock_secure_note">鎖定期間 Eta 會隱藏視窗，不在最近工作與截圖中顯示內容。</string>
+
+    <string name="v41_security_egress_group">外發確認</string>
+    <string name="v41_security_egress_enabled_title">外發網域確認</string>
+    <string name="v41_security_egress_enabled_summary">向白名單之外的網域傳送內容前先詢問</string>
+    <string name="v41_security_egress_allowlist_title">白名單網域</string>
+    <string name="v41_security_egress_allowlist_label">每行一個網域</string>
+    <string name="v41_security_egress_allowlist_placeholder">api.example.com\n*.example.org</string>
+    <string name="v41_security_egress_allowlist_empty">還沒有自訂網域。內建服務商與你自己設定的位址一律放行。</string>
+    <string name="v41_security_egress_allowlist_hint">支援網域、完整 URL、host:連接埠 與 *.example.com；白名單網域的子網域同樣放行。</string>
+    <string name="v41_security_egress_preset_title">一律放行</string>
+    <string name="v41_security_egress_preset_summary">%1$d 個內建與已設定端點</string>
+    <string name="v41_security_egress_save">儲存白名單</string>
+    <string name="v41_security_egress_saved">白名單已儲存</string>
+    <string name="v41_security_egress_save_failed">白名單儲存失敗</string>
+    <string name="v41_security_egress_confirm_title">要向該網域傳送嗎？</string>
+    <string name="v41_security_egress_allow_once">本次放行</string>
+    <string name="v41_security_egress_deny">拒絕</string>
+    <string name="v41_security_egress_remember">記住該網域</string>
+    <string name="v41_security_egress_pending_title">待確認請求</string>
+    <string name="v41_security_egress_pending_summary">%1$d 筆請求等待確認</string>
+    <string name="v41_security_egress_reason_not_allowlisted">目標網域不在白名單內</string>
+    <string name="v41_security_egress_reason_scheme">目標位址使用的協定不在 http、https、ws、wss 之內</string>
+    <string name="v41_security_egress_reason_unparseable">目標位址無法解析</string>
+    <string name="v41_security_egress_purpose_model">模型請求</string>
+    <string name="v41_security_egress_purpose_mcp">MCP 伺服器</string>
+    <string name="v41_security_egress_purpose_web">網頁工具</string>
+    <string name="v41_security_egress_purpose_image">圖片搜尋</string>
+    <string name="v41_security_egress_purpose_other">其他外發請求</string>
+    <string name="v41_security_egress_note">白名單與確認記錄只儲存在本機，不會寫入日誌。</string>
+
+    <string name="v41_security_entry_group">桌面入口</string>
+    <string name="v41_security_entry_shortcuts_title">長按捷徑</string>
+    <string name="v41_security_entry_shortcuts_summary">新對話、繼續上次對話、語音速記</string>
+    <string name="v41_security_entry_tile_title">快捷設定磁貼</string>
+    <string name="v41_security_entry_tile_summary">在快捷設定編輯面板裡加入 Eta 磁貼</string>
+    <string name="v41_security_entry_widget_title">最近對話小工具</string>
+    <string name="v41_security_entry_widget_summary">顯示最近對話，並提供新對話按鈕</string>
+    <string name="v41_security_entry_no_provider">還沒有設定模型服務商</string>
+    <string name="v41_security_entry_no_provider_summary">先填入 API Key，桌面入口才能發起對話</string>
+    <string name="v41_security_entry_empty">還沒有對話</string>
+
+    <string name="v41_security_shortcut_new_short">新對話</string>
+    <string name="v41_security_shortcut_new_long">在 Eta 裡開始新對話</string>
+    <string name="v41_security_shortcut_continue_short">繼續上次</string>
+    <string name="v41_security_shortcut_continue_long">繼續上一次的對話</string>
+    <string name="v41_security_shortcut_voice_short">語音速記</string>
+    <string name="v41_security_shortcut_voice_long">開始語音速記</string>
+</resources>

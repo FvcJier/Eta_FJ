@@ -43,7 +43,6 @@ internal object Prefs {
         const val AGENT_DEVICE_DIRECT_TOOLS = "agent_device_direct_tools"
         const val AGENT_DEVICE_SENSITIVE_READ_TOOLS = "agent_device_sensitive_read_tools"
         const val AGENT_DEVICE_SENSITIVE_ACTION_TOOLS = "agent_device_sensitive_action_tools"
-        const val AGENT_THINKING_ENABLED = "agent_thinking_enabled"
         const val AGENT_DEFAULT_REASONING_EFFORT = "agent_default_reasoning_effort"
         const val AGENT_AUTO_COMPACTION_ENABLED = "agent_auto_compaction_enabled"
         const val AGENT_SUBAGENT_ENABLED = "agent_subagent_enabled"
@@ -51,6 +50,53 @@ internal object Prefs {
         const val AGENT_KEEP_SCREEN_ON_ENABLED = "agent_keep_screen_on_enabled"
         const val AGENT_RUNTIME_CONFIG_JSON = "agent_runtime_config_json"
         const val AGENT_DISABLED_TOOLS_JSON = "agent_disabled_tools_json"
+        const val AGENT_ARMOR_ENABLED = "agent_armor_enabled"
+        const val AGENT_ARMOR_RETRY_ENABLED = "agent_armor_retry_enabled"
+        const val AGENT_ARMOR_RETRY_MAX = "agent_armor_retry_max"
+
+        // ── v4.1 模型可靠性 ──
+        /** 故障转移总开关。 */
+        const val AGENT_FAILOVER_ENABLED = "agent_failover_enabled"
+        /** 备用模型链，JSON 数组，元素为本地 Model.id，按顺序尝试。 */
+        const val AGENT_FAILOVER_CHAIN_JSON = "agent_failover_chain_json"
+        /** 触发转移的 HTTP 状态码集合，JSON 数组；默认 429/500/502/503/504。 */
+        const val AGENT_FAILOVER_STATUS_JSON = "agent_failover_status_json"
+        /** OpenAI 侧稳定 prompt_cache_key 开关。 */
+        const val AGENT_PROMPT_CACHE_KEY_ENABLED = "agent_prompt_cache_key_enabled"
+
+        // ── v4.1 花费与预算 ──
+        /** 预算上限，单位为百万分之一货币单位；0 表示不限制。 */
+        const val AGENT_BUDGET_MICROS = "agent_budget_micros"
+        /** 预算周期：daily / monthly。 */
+        const val AGENT_BUDGET_PERIOD = "agent_budget_period"
+        /** 达到上限后的动作：warn / block。 */
+        const val AGENT_BUDGET_ACTION = "agent_budget_action"
+
+        // ── v4.1 记忆 ──
+        /** 每轮结束后自动提取事实。 */
+        const val AGENT_MEMORY_EXTRACT_ENABLED = "agent_memory_extract_enabled"
+        /** 提取结果需用户确认后才进入检索。 */
+        const val AGENT_MEMORY_REQUIRE_CONFIRM = "agent_memory_require_confirm"
+        /** 注入系统提示的最大记忆条数。 */
+        const val AGENT_MEMORY_MAX_INJECT = "agent_memory_max_inject"
+
+        // ── v4.1 安全 ──
+        /** 应用锁（生物识别或设备凭据）。 */
+        const val APP_LOCK_ENABLED = "app_lock_enabled"
+        /** 锁定前的空闲宽限秒数。 */
+        const val APP_LOCK_GRACE_SECONDS = "app_lock_grace_seconds"
+        /** 向非白名单域名外发前确认。 */
+        const val EGRESS_CONFIRM_ENABLED = "egress_confirm_enabled"
+        /** 外发白名单域名，JSON 数组。 */
+        const val EGRESS_ALLOWLIST_JSON = "egress_allowlist_json"
+
+        // ── v4.1 多模态 ──
+        /** 视频附件开关。 */
+        const val AGENT_VIDEO_INPUT_ENABLED = "agent_video_input_enabled"
+        /** 附件预解析（PDF/Office）开关。 */
+        const val AGENT_ATTACHMENT_PARSER_ENABLED = "agent_attachment_parser_enabled"
+        /** 语音唤醒词监听。 */
+        const val WAKE_WORD_ENABLED = "wake_word_enabled"
 
         /** 全部布尔开关及其默认值。 */
         val BOOLEAN_DEFAULTS: Map<String, Boolean> = mapOf(
@@ -63,11 +109,21 @@ internal object Prefs {
             AGENT_DEVICE_DIRECT_TOOLS to true,
             AGENT_DEVICE_SENSITIVE_READ_TOOLS to true,
             AGENT_DEVICE_SENSITIVE_ACTION_TOOLS to true,
-            AGENT_THINKING_ENABLED to true,
             AGENT_AUTO_COMPACTION_ENABLED to true,
             AGENT_SUBAGENT_ENABLED to true,
             AGENT_VIRTUAL_DISPLAY_ENABLED to true,
             AGENT_KEEP_SCREEN_ON_ENABLED to true,
+            AGENT_ARMOR_ENABLED to true,
+            AGENT_ARMOR_RETRY_ENABLED to true,
+            AGENT_FAILOVER_ENABLED to true,
+            AGENT_PROMPT_CACHE_KEY_ENABLED to true,
+            AGENT_MEMORY_EXTRACT_ENABLED to false,
+            AGENT_MEMORY_REQUIRE_CONFIRM to true,
+            APP_LOCK_ENABLED to false,
+            EGRESS_CONFIRM_ENABLED to true,
+            AGENT_VIDEO_INPUT_ENABLED to true,
+            AGENT_ATTACHMENT_PARSER_ENABLED to true,
+            WAKE_WORD_ENABLED to false,
         )
 
         /** 由 Eta Runtime 最终裁决、不要求 Xposed 框架在线的开关。 */
@@ -77,11 +133,29 @@ internal object Prefs {
             AGENT_DEVICE_DIRECT_TOOLS,
             AGENT_DEVICE_SENSITIVE_READ_TOOLS,
             AGENT_DEVICE_SENSITIVE_ACTION_TOOLS,
-            AGENT_THINKING_ENABLED,
             AGENT_AUTO_COMPACTION_ENABLED,
             AGENT_SUBAGENT_ENABLED,
             AGENT_VIRTUAL_DISPLAY_ENABLED,
             AGENT_KEEP_SCREEN_ON_ENABLED,
+            AGENT_ARMOR_ENABLED,
+            AGENT_ARMOR_RETRY_ENABLED,
+            AGENT_FAILOVER_ENABLED,
+            AGENT_FAILOVER_CHAIN_JSON,
+            AGENT_FAILOVER_STATUS_JSON,
+            AGENT_PROMPT_CACHE_KEY_ENABLED,
+            AGENT_BUDGET_MICROS,
+            AGENT_BUDGET_PERIOD,
+            AGENT_BUDGET_ACTION,
+            AGENT_MEMORY_EXTRACT_ENABLED,
+            AGENT_MEMORY_REQUIRE_CONFIRM,
+            AGENT_MEMORY_MAX_INJECT,
+            APP_LOCK_ENABLED,
+            APP_LOCK_GRACE_SECONDS,
+            EGRESS_CONFIRM_ENABLED,
+            EGRESS_ALLOWLIST_JSON,
+            AGENT_VIDEO_INPUT_ENABLED,
+            AGENT_ATTACHMENT_PARSER_ENABLED,
+            WAKE_WORD_ENABLED,
         )
     }
 
@@ -100,7 +174,10 @@ internal object Prefs {
                     localAgent = context.applicationContext.getSharedPreferences(
                         LOCAL_AGENT_GROUP,
                         Context.MODE_PRIVATE,
-                    ).also(::migrateLegacyGroupSwitchesIfNeeded)
+                    ).also {
+                        migrateLegacyGroupSwitchesIfNeeded(it)
+                        migrateLegacyThinkingSwitchIfNeeded(it)
+                    }
                 }
             }
         }
@@ -132,14 +209,95 @@ internal object Prefs {
         return remote?.getString(key, "") ?: ""
     }
 
+    /**
+     * 破甲重试上限。
+     *
+     * 默认 3 档，与 dsh-purge 的 nudge / fiction / decompose 三档对齐：
+     * 整链请求被拒后，拆到最小可交付组件通常能出成品。
+     * 上限仍锁 3——超过后收益递减，而延迟线性增长。
+     */
+    fun armorRetryMax(): Int {
+        val raw = runCatching {
+            (localAgent ?: remote)?.getInt(Keys.AGENT_ARMOR_RETRY_MAX, DEFAULT_ARMOR_RETRY_MAX)
+        }.getOrNull() ?: DEFAULT_ARMOR_RETRY_MAX
+        return raw.coerceIn(0, MAX_ARMOR_RETRY)
+    }
+
+    // ── v4.1 读取器 ──
+
+    private fun local(): SharedPreferences? = localAgent ?: remote
+
+    private fun stringList(key: String): List<String> {
+        val raw = runCatching { local()?.getString(key, null) }.getOrNull().orEmpty()
+        if (raw.isBlank()) return emptyList()
+        return runCatching {
+            val array = JSONArray(raw)
+            buildList(array.length()) {
+                for (index in 0 until array.length()) {
+                    val item = array.optString(index).trim()
+                    if (item.isNotEmpty()) add(item)
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    /** 备用模型链；按顺序尝试，元素为本地 Model.id。 */
+    fun failoverChain(): List<String> = stringList(Keys.AGENT_FAILOVER_CHAIN_JSON)
+
+    fun setFailoverChain(modelIds: List<String>): Boolean {
+        val preferences = local() ?: return false
+        val cleaned = modelIds.map(String::trim).filter(String::isNotEmpty).distinct()
+        return runCatching {
+            preferences.edit().putString(Keys.AGENT_FAILOVER_CHAIN_JSON, JSONArray(cleaned).toString()).commit()
+        }.getOrDefault(false)
+    }
+
+    /** 触发转移的 HTTP 状态码；未配置时用默认集合。 */
+    fun failoverStatusCodes(): Set<Int> {
+        val raw = runCatching { local()?.getString(Keys.AGENT_FAILOVER_STATUS_JSON, null) }.getOrNull()
+        if (raw.isNullOrBlank()) return DEFAULT_FAILOVER_STATUS
+        return runCatching {
+            val array = JSONArray(raw)
+            buildSet(array.length()) {
+                for (index in 0 until array.length()) {
+                    val code = array.optInt(index, -1)
+                    if (code in 100..599) add(code)
+                }
+            }
+        }.getOrDefault(DEFAULT_FAILOVER_STATUS)
+    }
+
+    /** 预算上限（百万分之一货币单位）；0 表示不限制。 */
+    fun budgetMicros(): Long =
+        runCatching { local()?.getLong(Keys.AGENT_BUDGET_MICROS, 0L) }.getOrNull()?.coerceAtLeast(0L) ?: 0L
+
+    fun budgetPeriod(): String =
+        runCatching { local()?.getString(Keys.AGENT_BUDGET_PERIOD, "monthly") }.getOrNull()
+            ?.takeIf { it == "daily" || it == "monthly" } ?: "monthly"
+
+    fun budgetAction(): String =
+        runCatching { local()?.getString(Keys.AGENT_BUDGET_ACTION, "warn") }.getOrNull()
+            ?.takeIf { it == "warn" || it == "block" } ?: "warn"
+
+    fun memoryMaxInject(): Int =
+        runCatching { local()?.getInt(Keys.AGENT_MEMORY_MAX_INJECT, DEFAULT_MEMORY_MAX_INJECT) }.getOrNull()
+            ?.coerceIn(0, MAX_MEMORY_INJECT) ?: DEFAULT_MEMORY_MAX_INJECT
+
+    /** 应用锁宽限秒数；0 表示立即锁定。 */
+    fun appLockGraceSeconds(): Int =
+        runCatching { local()?.getInt(Keys.APP_LOCK_GRACE_SECONDS, DEFAULT_APP_LOCK_GRACE) }.getOrNull()
+            ?.coerceIn(0, MAX_APP_LOCK_GRACE) ?: DEFAULT_APP_LOCK_GRACE
+
+    fun egressAllowlist(): Set<String> =
+        stringList(Keys.EGRESS_ALLOWLIST_JSON).mapTo(mutableSetOf()) { it.lowercase() }
+
     fun defaultReasoningEffort(
         preferences: SharedPreferences? = localAgent ?: remote,
     ): ReasoningEffort {
         val raw = runCatching {
             preferences?.getString(Keys.AGENT_DEFAULT_REASONING_EFFORT, null)
         }.getOrNull()
-        val parsed = ReasoningEffort.fromWireValue(raw)
-        return if (parsed != null && parsed != ReasoningEffort.OFF) parsed else ReasoningEffort.DEFAULT
+        return ReasoningEffort.fromWireValue(raw) ?: ReasoningEffort.DEFAULT
     }
 
     fun powerAssistantTarget(): PowerAssistantTarget = powerAssistantTarget(remote)
@@ -206,7 +364,7 @@ internal object Prefs {
         var updateRemote = false
 
         Keys.LOCAL_AGENT_KEYS.forEach { key ->
-            val default = Keys.BOOLEAN_DEFAULTS.getValue(key)
+            val default = Keys.BOOLEAN_DEFAULTS[key] ?: return@forEach
             when {
                 local.contains(key) -> {
                     remoteEditor.putBoolean(key, local.getBoolean(key, default))
@@ -217,6 +375,36 @@ internal object Prefs {
                     updateLocal = true
                 }
             }
+        }
+        when {
+            local.contains(Keys.AGENT_DEFAULT_REASONING_EFFORT) -> {
+                remoteEditor.putString(
+                    Keys.AGENT_DEFAULT_REASONING_EFFORT,
+                    local.getString(Keys.AGENT_DEFAULT_REASONING_EFFORT, ReasoningEffort.DEFAULT.wireValue),
+                )
+                updateRemote = true
+            }
+            remotePreferences.contains(Keys.AGENT_DEFAULT_REASONING_EFFORT) -> {
+                localEditor.putString(
+                    Keys.AGENT_DEFAULT_REASONING_EFFORT,
+                    remotePreferences.getString(
+                        Keys.AGENT_DEFAULT_REASONING_EFFORT,
+                        ReasoningEffort.DEFAULT.wireValue,
+                    ),
+                )
+                updateLocal = true
+            }
+            remotePreferences.contains(LEGACY_AGENT_THINKING_ENABLED) &&
+                !remotePreferences.getBoolean(LEGACY_AGENT_THINKING_ENABLED, true) -> {
+                localEditor.putString(Keys.AGENT_DEFAULT_REASONING_EFFORT, ReasoningEffort.OFF.wireValue)
+                remoteEditor.putString(Keys.AGENT_DEFAULT_REASONING_EFFORT, ReasoningEffort.OFF.wireValue)
+                updateLocal = true
+                updateRemote = true
+            }
+        }
+        if (remotePreferences.contains(LEGACY_AGENT_THINKING_ENABLED)) {
+            remoteEditor.remove(LEGACY_AGENT_THINKING_ENABLED)
+            updateRemote = true
         }
         when {
             local.contains(Keys.AGENT_DISABLED_TOOLS_JSON) -> {
@@ -360,8 +548,20 @@ internal object Prefs {
         val editor = local.edit()
             .putString(Keys.AGENT_DISABLED_TOOLS_JSON, JSONArray(migratedDisabled.sorted()).toString())
         disabledLegacyGroups.forEach { key -> editor.putBoolean(key, true) }
-        runCatching { editor.commit() }
+        editor.commit()
     }
+
+    /** 旧版「默认启用思考」开关关闭时一次性迁为默认思考强度 Off，避免升级后静默重新开启。 */
+    private fun migrateLegacyThinkingSwitchIfNeeded(local: SharedPreferences) {
+        if (!local.contains(LEGACY_AGENT_THINKING_ENABLED)) return
+        val editor = local.edit().remove(LEGACY_AGENT_THINKING_ENABLED)
+        if (!local.getBoolean(LEGACY_AGENT_THINKING_ENABLED, true)) {
+            editor.putString(Keys.AGENT_DEFAULT_REASONING_EFFORT, ReasoningEffort.OFF.wireValue)
+        }
+        editor.commit()
+    }
+
+    private const val LEGACY_AGENT_THINKING_ENABLED = "agent_thinking_enabled"
 
     private val LEGACY_TOOL_GROUP_KEYS = listOf(
         Keys.AGENT_TERMINAL_TOOLS,
@@ -370,4 +570,13 @@ internal object Prefs {
         Keys.AGENT_DEVICE_SENSITIVE_READ_TOOLS,
         Keys.AGENT_DEVICE_SENSITIVE_ACTION_TOOLS,
     )
+
+    private const val DEFAULT_ARMOR_RETRY_MAX = 3
+    private const val MAX_ARMOR_RETRY = 3
+
+    private val DEFAULT_FAILOVER_STATUS = setOf(429, 500, 502, 503, 504)
+    private const val DEFAULT_MEMORY_MAX_INJECT = 12
+    private const val MAX_MEMORY_INJECT = 40
+    private const val DEFAULT_APP_LOCK_GRACE = 30
+    private const val MAX_APP_LOCK_GRACE = 600
 }

@@ -1,5 +1,9 @@
 package io.github.mangi.eta.ui.components.chat
 
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -16,9 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChevronLeft
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -332,12 +333,12 @@ private fun ChatDeckPager(
             .padding(horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ChatDeckPagerArrow(Icons.Rounded.ChevronLeft, stringResource(R.string.pixiv_previous_image), looping || page > 0,
+        ChatDeckPagerArrow(rememberSymbolVector(MiuixIcons.Symbol.ChevronBackward), stringResource(R.string.pixiv_previous_image), looping || page > 0,
             contentColor, onPrevious)
         Text(stringResource(R.string.pixiv_page_counter, page + 1, pageCount),
             fontSize = if (onSurface) 12.sp else 10.sp, color = contentColor,
             fontWeight = if (onSurface) FontWeight.SemiBold else FontWeight.Normal)
-        ChatDeckPagerArrow(Icons.Rounded.ChevronRight, stringResource(R.string.pixiv_next_image), looping || page + 1 < pageCount,
+        ChatDeckPagerArrow(rememberSymbolVector(MiuixIcons.Symbol.ChevronForward), stringResource(R.string.pixiv_next_image), looping || page + 1 < pageCount,
             contentColor, onNext)
     }
 }

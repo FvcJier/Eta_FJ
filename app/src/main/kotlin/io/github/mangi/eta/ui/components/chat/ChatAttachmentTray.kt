@@ -1,5 +1,13 @@
 package io.github.mangi.eta.ui.components.chat
 
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Camera1
+import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.yukonga.miuix.kmp.icon.symbol.File
+import top.yukonga.miuix.kmp.icon.symbol.Folder
+import top.yukonga.miuix.kmp.icon.symbol.Image
+import top.yukonga.miuix.kmp.icon.symbol.Video
 import android.Manifest
 import android.content.ContentResolver
 import android.content.ContentUris
@@ -49,9 +57,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -86,6 +91,7 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.mangi.eta.R
+import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.ui.components.DialogActions
 import io.github.mangi.eta.ui.components.color
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
@@ -103,10 +109,6 @@ import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.glass.glassPanel
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Edit
-import top.yukonga.miuix.kmp.icon.glass.File
-import top.yukonga.miuix.kmp.icon.glass.FolderOutline
-import top.yukonga.miuix.kmp.icon.glass.ImageOutline
 import top.yukonga.miuix.kmp.material.GlassDefaults
 import top.yukonga.miuix.kmp.material.GlassEdgeStrokes
 import top.yukonga.miuix.kmp.material.GlassMaterials
@@ -140,6 +142,8 @@ internal fun ChatAttachmentTray(
     onAttachFilePath: (String) -> Unit,
 ) {
     val context = LocalContext.current
+    // 视频入口的可用性直接读开关，不给调用方加参数：AgentChatInputBar 由多域共用，改签名会外溢。
+    val videoInputEnabled = remember { Prefs.isEnabled(Prefs.Keys.AGENT_VIDEO_INPUT_ENABLED) }
     var refreshPhotos by remember { mutableIntStateOf(0) }
     var showPathDialog by rememberSaveable { mutableStateOf(false) }
     val pathInput = rememberTextFieldState()
@@ -154,6 +158,15 @@ internal fun ChatAttachmentTray(
             runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             onAttachImage(uri.toString())
         }
+    }
+    // 系统 Photo Picker 的 VideoOnly：用户不必先在图库里找视频，也不额外申请读取权限。
+    // 选中的视频走与文件相同的 onAttachFiles 回调，由 AgentAttachmentController 按扩展名分流。
+    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        uris.forEach { uri ->
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        }
+        onAttachFiles(uris.map(Uri::toString))
     }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) onAttachFiles(uris.map(Uri::toString))
@@ -246,7 +259,7 @@ internal fun ChatAttachmentTray(
                 )
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = attachmentColumnSpacing) {
-                AttachmentTrayAction(R.string.attachment_camera, Icons.Rounded.PhotoCamera, visible, Modifier.weight(1f)) {
+                AttachmentTrayAction(R.string.attachment_camera, rememberSymbolVector(MiuixIcons.Symbol.Camera1), visible, Modifier.weight(1f)) {
                     if (captureUri == null) {
                         onDismiss()
                         captureUri = runCatching { createChatCaptureUri(context) }.getOrNull()
@@ -259,19 +272,30 @@ internal fun ChatAttachmentTray(
                         }
                     }
                 }
-                AttachmentTrayAction(R.string.attachment_image, MiuixIcons.Glass.ImageOutline, visible, Modifier.weight(1f)) {
+                AttachmentTrayAction(R.string.attachment_image, rememberSymbolVector(MiuixIcons.Symbol.Image), visible, Modifier.weight(1f)) {
                     onDismiss()
                     photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 }
-                AttachmentTrayAction(R.string.attachment_file, MiuixIcons.Glass.File, visible, Modifier.weight(1f)) {
+                if (videoInputEnabled) {
+                    AttachmentTrayAction(
+                        R.string.attachment_video,
+                        rememberSymbolVector(MiuixIcons.Symbol.Video),
+                        visible,
+                        Modifier.weight(1f),
+                    ) {
+                        onDismiss()
+                        videoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+                    }
+                }
+                AttachmentTrayAction(R.string.attachment_file, rememberSymbolVector(MiuixIcons.Symbol.File), visible, Modifier.weight(1f)) {
                     onDismiss()
                     filePicker.launch(arrayOf("*/*"))
                 }
-                AttachmentTrayAction(R.string.attachment_folder, MiuixIcons.Glass.FolderOutline, visible, Modifier.weight(1f)) {
+                AttachmentTrayAction(R.string.attachment_folder, rememberSymbolVector(MiuixIcons.Symbol.Folder), visible, Modifier.weight(1f)) {
                     onDismiss()
                     folderPicker.launch(null)
                 }
-                AttachmentTrayAction(R.string.attachment_path, MiuixIcons.Glass.Edit, visible, Modifier.weight(1f)) {
+                AttachmentTrayAction(R.string.attachment_path, rememberSymbolVector(MiuixIcons.Symbol.Edit), visible, Modifier.weight(1f)) {
                     onDismiss()
                     pathInput.clearText()
                     showPathDialog = true
@@ -323,7 +347,7 @@ private fun RecentAttachmentStrip(
 ) {
     if (photos.isEmpty()) {
         if (permissionLabel != null) {
-            AttachmentTrayAction(permissionLabel, Icons.Rounded.Add, enabled, Modifier.fillMaxWidth(), onRequestPermission)
+            AttachmentTrayAction(permissionLabel, rememberSymbolVector(MiuixIcons.Symbol.Add), enabled, Modifier.fillMaxWidth(), onRequestPermission)
         }
         return
     }
@@ -367,7 +391,7 @@ private fun RecentAttachmentStrip(
                 item("permissions") {
                     AttachmentTrayAction(
                         permissionLabel,
-                        Icons.Rounded.Add,
+                        rememberSymbolVector(MiuixIcons.Symbol.Add),
                         enabled,
                         Modifier.width(columnWidths[photos.size % AttachmentColumns]).aspectRatio(1f),
                         onRequestPermission,

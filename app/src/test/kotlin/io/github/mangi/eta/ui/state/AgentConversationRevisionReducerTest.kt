@@ -15,6 +15,37 @@ import org.junit.Test
 
 class AgentConversationRevisionReducerTest {
     @Test
+    fun deletingAReplyBlockRemovesItsContentAndResultFromTheNextRequest() {
+        val id = "assistant-run-fixture-1"
+        val earlier = AgentModelClient.ConversationMessage("assistant", "Older reply", messageId = "older")
+        val selected = AgentMessageUi("$id-0", "Delete this part")
+        val remaining = AgentMessageUi("$id-1", "Keep this part")
+        val state = conversationState().copy(
+            messages = listOf(selected, remaining, UserMessageUi("v31-user", "Legacy request")),
+            journal = listOf(
+                earlier,
+                AgentModelClient.ConversationMessage(
+                    role = "assistant", messageId = id,
+                    content = "Delete this part\nKeep this part",
+                    reasoningContent = "Old reasoning",
+                    toolCallsJson = """[{"id":"call","type":"function","function":{"name":"read","arguments":"{}"}}]""",
+                ),
+                AgentModelClient.ConversationMessage("tool", "Old result", toolCallId = "call"),
+                AgentModelClient.ConversationMessage("user", "Legacy request"),
+            ),
+        )
+
+        val journal = AgentConversationRevisionReducer.removeSelectedFromJournal(
+            state,
+            setOf(selected.id, "v31-user"),
+        )
+
+        assertEquals(listOf(earlier, AgentModelClient.ConversationMessage(
+            "assistant", remaining.content, messageId = id,
+        )), journal)
+    }
+
+    @Test
     fun editingUserTurnCoveredBySummaryDropsStaleSummary() {
         val summary = AgentModelClient.ConversationMessage("assistant", "旧操作结果", contextSummary = true,
             compactedUserTurns = 1, summaryThroughUserTurn = 2)

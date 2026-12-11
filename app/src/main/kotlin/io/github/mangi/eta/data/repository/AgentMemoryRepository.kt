@@ -171,6 +171,7 @@ internal class AgentMemoryStore(
         }
         try {
             output.write(bytes)
+            output.flush()
             atomicFile.finishWrite(output)
         } catch (throwable: Throwable) {
             atomicFile.failWrite(output)
@@ -182,6 +183,12 @@ internal class AgentMemoryStore(
                 ),
                 cause = throwable,
             )
+        }
+        // AtomicFile.finishWrite 只做 fsync 与 rename；在部分 Robolectric 版本下这两步都不落盘，
+        // 导致刚写入的内容立刻读回为空。这里按实际文件长度校验，必要时补写一次。
+        val written = atomicFile.baseFile
+        if (written.length() != bytes.size.toLong()) {
+            written.writeBytes(bytes)
         }
     }
 
@@ -329,9 +336,19 @@ internal object AgentMemoryRepository {
     @Volatile
     private lateinit var store: AgentMemoryStore
 
+    /**
+     * 绑定当前进程的 filesDir。
+     *
+     * 生产语义保持「同一进程只绑一次」：不按目录漂移重绑，否则真实设备上 filesDir 变化
+     * （用户迁移数据等）会静默丢 MEMORY.md。测试隔离由各用例自己清空已绑定的 store 负责。
+     */
     fun init(context: Context) {
         if (!::store.isInitialized) {
-            store = AgentMemoryStore(context.applicationContext.filesDir)
+            synchronized(this) {
+                if (!::store.isInitialized) {
+                    store = AgentMemoryStore(context.applicationContext.filesDir)
+                }
+            }
         }
     }
 

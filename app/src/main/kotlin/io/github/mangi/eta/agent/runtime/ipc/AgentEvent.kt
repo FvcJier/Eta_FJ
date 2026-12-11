@@ -81,12 +81,32 @@ internal sealed interface AgentEvent {
         val maxAttempts: Int,
         val delayMs: Int,
         val reasonCode: String,
+        val origin: String = ORIGIN_NETWORK,
+        /** 故障转移时实际接手的后备模型名；其它 origin 为空。 */
+        val modelName: String = "",
     ) : AgentEvent {
         val displayMessage: String
-            get() = "模型请求暂时中断，${delayMs / 1000} 秒后重试（$attempt/$maxAttempts）；此前工具结果已保留。"
+            get() = when (origin) {
+                ORIGIN_ARMOR -> "本轮回答被判定为拒答，正在改写重试（$attempt/$maxAttempts）"
+                ORIGIN_FAILOVER -> "当前模型不可用，已切换到备用模型 " +
+                    "${modelName.ifBlank { "下一档" }}（$attempt/$maxAttempts）；此前工具结果已保留。"
+                else -> "模型请求暂时中断，${delayMs / 1000} 秒后重试（$attempt/$maxAttempts）；此前工具结果已保留。"
+            }
 
-        override fun toLogLine(): String =
-            "model_retry_scheduled round=$round, attempt=$attempt, delay_ms=$delayMs, code=${reasonCode.toSafeLogToken()}"
+        override fun toLogLine(): String = buildString {
+            append("model_retry_scheduled round=").append(round)
+            append(", attempt=").append(attempt)
+            append(", delay_ms=").append(delayMs)
+            append(", origin=").append(origin.toSafeLogToken())
+            append(", code=").append(reasonCode.toSafeLogToken())
+            if (modelName.isNotBlank()) append(", model=").append(modelName.toSafeLogToken())
+        }
+
+        companion object {
+            const val ORIGIN_NETWORK = "network"
+            const val ORIGIN_ARMOR = "armor"
+            const val ORIGIN_FAILOVER = "failover"
+        }
     }
 
     data class ProviderRequestStarted(

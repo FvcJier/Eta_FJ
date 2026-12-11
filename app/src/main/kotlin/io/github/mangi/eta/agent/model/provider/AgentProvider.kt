@@ -1,11 +1,11 @@
 package io.github.mangi.eta.agent.model.provider
 
+import io.github.mangi.eta.agent.model.AgentMessage
+import io.github.mangi.eta.agent.model.AgentToolDefinition
 import io.github.mangi.eta.agent.model.format.CitationSource
 import io.github.mangi.eta.agent.runtime.AgentRunController
 import io.github.mangi.eta.agent.runtime.AgentTokenUsage
 import io.github.mangi.eta.data.provider.ProviderConnectionProfile
-import org.json.JSONArray
-import org.json.JSONObject
 
 internal interface AgentProviderClient {
     val id: String
@@ -20,12 +20,7 @@ internal interface AgentProviderClient {
 
 internal data class ProviderCapabilities(
     val endpoint: EndpointKind,
-    val streamingText: Boolean,
-    val streamingToolCalls: Boolean,
-    val imageInput: Boolean,
-    val toolResultImages: Boolean,
-    val strictTools: Boolean,
-    val parallelToolCalls: Boolean
+    val toolResultImages: Boolean = false,
 )
 
 internal enum class EndpointKind {
@@ -33,6 +28,7 @@ internal enum class EndpointKind {
     RESPONSES,
     ANTHROPIC_MESSAGES,
     GEMINI_INTERACTIONS,
+    GEMINI_GENERATE_CONTENT,
     VERTEX_GENERATE_CONTENT,
 }
 
@@ -46,11 +42,17 @@ internal const val MODEL_SPEED_TEST_OUTPUT_LIMIT = 256
 
 internal data class ProviderRequest(
     val config: AgentModelClient.ModelConfig,
-    val messages: JSONArray,
-    val tools: JSONArray,
+    val messages: List<AgentMessage>,
+    val tools: List<AgentToolDefinition> = emptyList(),
     val sessionId: String = java.util.UUID.randomUUID().toString(),
     val purpose: ProviderRequestPurpose = ProviderRequestPurpose.CHAT,
     val toolResultImages: Map<String, List<AgentModelClient.ModelImage>> = emptyMap(),
+    /**
+     * 本轮原生视频输入；默认空，既有调用点零改动。
+     * 与 [messages] 里的 `video_url` 块是同一份数据的两种视图：Provider 只读这里，
+     * 不重排、不改写 messages，保证请求前缀与提示缓存断点稳定。
+     */
+    val videos: List<AgentModelClient.VideoAttachment> = emptyList(),
 ) {
     val effectiveConfig: AgentModelClient.ModelConfig get() {
         val connected = ProviderConnectionProfile.forAuthMode(config.authMode)?.let { profile ->
@@ -71,15 +73,16 @@ internal data class ProviderRequest(
             )
         } else connected
     }
-    val effectiveTools: JSONArray get() =
-        if (purpose.allowsTools || purpose == ProviderRequestPurpose.COMPACTION) tools else JSONArray()
+
+    val effectiveTools: List<AgentToolDefinition> get() =
+        if (purpose.allowsTools || purpose == ProviderRequestPurpose.COMPACTION) tools else emptyList()
 }
 
 internal data class ProviderResponse(
-    val assistantMessage: JSONObject
+    val assistantMessage: AgentMessage.Assistant,
 ) {
     val stopReason: AssistantStopReason
-        get() = AssistantStopReason.fromWireValue(assistantMessage.optString("finish_reason"))
+        get() = assistantMessage.stopReason
 }
 
 internal enum class AssistantStopReason {

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v4.1 模型可靠性：故障转移、prompt_cache_key、分层压缩。 -->
+    <string name="v41_model_group_failover">故障转移</string>
+    <string name="v41_model_group_cache">提示缓存</string>
+    <string name="v41_model_group_chain">备用模型</string>
+    <string name="v41_model_group_status">触发状态码</string>
+    <string name="v41_model_enabled">自动故障转移</string>
+    <string name="v41_model_enabled_summary">当前模型不可用时按顺序切到下一个备用模型</string>
+    <string name="v41_model_prompt_cache_key_enabled">稳定提示缓存键</string>
+    <string name="v41_model_prompt_cache_key_enabled_summary">一次运行内保持 OpenAI 提示缓存键恒定</string>
+    <string name="v41_model_chain_empty">还没有备用模型，请在下方添加。</string>
+    <string name="v41_model_chain_add">添加备用模型</string>
+    <string name="v41_model_chain_remove">移除</string>
+    <string name="v41_model_chain_move_up">上移</string>
+    <string name="v41_model_chain_move_down">下移</string>
+    <string name="v41_model_chain_order_hint">备用模型按顺序尝试，一次运行内每个模型只试一次。</string>
+    <string name="v41_model_chain_saved">备用链已保存</string>
+    <string name="v41_model_chain_save_failed">备用链保存失败</string>
+    <string name="v41_model_status_hint">命中以下 HTTP 状态码立即转移；连接超时与连接失败会先用完重试预算。</string>
+    <string name="v41_model_status_invalid">请输入 100–599 之间的状态码，用逗号分隔</string>
+    <string name="v41_model_status_saved">触发状态码已保存</string>
+    <string name="v41_model_status_save_failed">触发状态码保存失败</string>
+    <string name="v41_model_picker_title">选择备用模型</string>
+    <string name="v41_model_note">额度耗尽不会转移：换模型救不了没钱的账户。</string>
+</resources>

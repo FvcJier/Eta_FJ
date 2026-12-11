@@ -12,6 +12,7 @@ import androidx.room.Upsert
 internal interface ConversationDao : ChunkedTextDao {
     @Query(
         "SELECT c.id, c.title, c.reasoning_effort, c.created_at, c.updated_at, c.model_id, c.is_pinned, " +
+            "c.folder_id, c.is_archived, c.project_id, " +
             "(c.roleplay_json != '') AS has_roleplay, " +
             "m.id AS message_id, m.type AS message_type, m.tool_name, " +
             "COALESCE((SELECT substr(content, 1, 256) FROM agent_text_chunks " +
@@ -23,15 +24,53 @@ internal interface ConversationDao : ChunkedTextDao {
     )
     suspend fun conversationIndex(): List<ConversationIndexRow>
 
-    @Query("SELECT id, title, created_at, updated_at, is_pinned FROM conversations")
+    @Query(
+        "SELECT id, title, created_at, updated_at, is_pinned, folder_id, is_archived, project_id FROM conversations"
+    )
     suspend fun conversationIdentities(): List<ConversationIdentity>
 
-    @Query("UPDATE conversations SET title = :title, updated_at = :updatedAt, is_pinned = :isPinned WHERE id = :conversationId")
-    suspend fun updateConversationTitle(conversationId: String, title: String, updatedAt: Long, isPinned: Boolean = false)
+    @Query("SELECT project_id FROM conversations WHERE id = :conversationId")
+    suspend fun conversationProjectId(conversationId: String): String?
+
+    @Query("UPDATE conversations SET title = :title, updated_at = :updatedAt, is_pinned = :isPinned, project_id = :projectId WHERE id = :conversationId")
+    suspend fun updateConversationTitle(
+        conversationId: String,
+        title: String,
+        updatedAt: Long,
+        isPinned: Boolean = false,
+        projectId: String? = null,
+    )
+
+    @Query("UPDATE conversations SET project_id = :projectId WHERE id IN (:conversationIds)")
+    suspend fun updateConversationProjects(conversationIds: List<String>, projectId: String?)
+
+    /** 归档状态独立更新，不改动 updated_at，避免归档动作把会话顶回列表顶部。 */
+    @Query("UPDATE conversations SET is_archived = :archived WHERE id = :conversationId")
+    suspend fun updateArchived(conversationId: String, archived: Boolean)
+
+    @Query("UPDATE conversations SET is_archived = :archived WHERE id IN (:conversationIds)")
+    suspend fun updateArchivedBatch(conversationIds: List<String>, archived: Boolean)
+
+    @Query("UPDATE conversations SET folder_id = :folderId WHERE id = :conversationId")
+    suspend fun updateFolder(conversationId: String, folderId: String?)
+
+    @Query("UPDATE conversations SET folder_id = :folderId WHERE id IN (:conversationIds)")
+    suspend fun updateFolderBatch(conversationIds: List<String>, folderId: String?)
+
+    @Query("DELETE FROM conversations WHERE id IN (:conversationIds)")
+    suspend fun deleteConversationsBatch(conversationIds: List<String>)
+
+    @Query("DELETE FROM conversation_messages WHERE conversation_id = :conversationId AND id IN (:messageIds)")
+    suspend fun deleteMessagesByIds(conversationId: String, messageIds: List<String>)
+
+    @Query("UPDATE conversation_messages SET quote_message_id = :quoteId, quote_excerpt = :excerpt " +
+        "WHERE conversation_id = :conversationId AND id = :messageId")
+    suspend fun updateMessageQuote(conversationId: String, messageId: String, quoteId: String?, excerpt: String)
 
     @Query(
         "SELECT id, title, thinking_enabled, reasoning_effort, " +
-            "applied_runtime_run_ids_json, roleplay_json, revisions_json, created_at, updated_at, model_id, is_pinned " +
+            "applied_runtime_run_ids_json, roleplay_json, revisions_json, created_at, updated_at, model_id, is_pinned, " +
+            "folder_id, is_archived, project_id " +
             "FROM conversations WHERE id = :conversationId"
     )
     suspend fun conversationMetadataRow(conversationId: String): ConversationMetadata?
@@ -42,7 +81,8 @@ internal interface ConversationDao : ChunkedTextDao {
 
     @Query(
         "SELECT id, title, thinking_enabled, reasoning_effort, " +
-            "applied_runtime_run_ids_json, roleplay_json, revisions_json, created_at, updated_at, model_id, is_pinned " +
+            "applied_runtime_run_ids_json, roleplay_json, revisions_json, created_at, updated_at, model_id, is_pinned, " +
+            "folder_id, is_archived, project_id " +
             "FROM conversations ORDER BY updated_at DESC"
     )
     suspend fun conversationMetadataRows(): List<ConversationMetadata>
@@ -52,7 +92,8 @@ internal interface ConversationDao : ChunkedTextDao {
 
     @Query(
         "SELECT id, title, thinking_enabled, reasoning_effort, " +
-            "applied_runtime_run_ids_json, roleplay_json, revisions_json, created_at, updated_at, model_id, is_pinned " +
+            "applied_runtime_run_ids_json, roleplay_json, revisions_json, created_at, updated_at, model_id, is_pinned, " +
+            "folder_id, is_archived, project_id " +
             "FROM conversations ORDER BY updated_at DESC LIMIT :limit OFFSET :offset"
     )
     suspend fun conversationMetadataPage(limit: Int, offset: Int): List<ConversationMetadata>

@@ -7,9 +7,12 @@ import io.github.mangi.eta.agent.terminal.TerminalRuntime
 import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.data.datastore.SettingsDataStore
 import io.github.mangi.eta.data.db.EtaDatabase
+import io.github.mangi.eta.data.model.Model
+import io.github.mangi.eta.data.model.OpenAiCompatibleProviderSetting
 import io.github.mangi.eta.data.repository.AgentMemoryRepository
 import io.github.mangi.eta.data.repository.McpServerRepository
 import io.github.mangi.eta.data.repository.ProviderRepository
+import io.github.mangi.eta.data.repository.UsageLedgerRepository
 import java.net.InetSocketAddress
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
@@ -19,6 +22,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -40,6 +44,7 @@ class AgentRuntimeRunExecutorCompactionTest {
         Prefs.initLocal(context)
         SettingsDataStore.init(context)
         AgentMemoryRepository.init(context)
+        UsageLedgerRepository.init(context)
         McpServerRepository.init(context)
         ProviderRepository.init(context)
         TerminalRuntime.initialize(context)
@@ -49,11 +54,16 @@ class AgentRuntimeRunExecutorCompactionTest {
     fun tearDown() {
         AgentRunCheckpointStore.remove(context, "run-chat")
         AgentRunCheckpointStore.remove(context, "run-compact")
+        AgentRunCheckpointStore.remove(context, "run-budget-block")
+        AgentRunCheckpointStore.remove(context, "run-configured-failover")
+        Prefs.setFailoverChain(emptyList())
+        Prefs.localAgentPreferences()?.edit()?.remove(Prefs.Keys.AGENT_BUDGET_MICROS)
+            ?.remove(Prefs.Keys.AGENT_BUDGET_ACTION)?.commit()
         EtaDatabase.closeForTests()
     }
 
     @Test
-    fun executorSendsIdenticalToolCatalogForChatAndManualCompact() {
+    fun executorPreservesCompactPrefixAndAppliesChatBudgetAndFailover() = runBlocking {
         val capturedBodies = CopyOnWriteArrayList<JSONObject>()
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val serverExecutor = Executors.newSingleThreadExecutor()
@@ -63,7 +73,15 @@ class AgentRuntimeRunExecutorCompactionTest {
                 exchange.requestBody.use { it.readBytes().toString(Charsets.UTF_8) },
             )
             capturedBodies += requestBody
-            val replyText = if (capturedBodies.size == 1) "正常回答。" else "精简摘要。"
+            if (requestBody.optString("model") == "fixture-offline") {
+                exchange.sendResponseHeaders(503, -1)
+                exchange.close()
+                return@createContext
+            }
+            val replyText = when (requestBody.optString("model")) {
+                "fixture-backup" -> "备用模型回答。"
+                else -> if (capturedBodies.size == 1) "正常回答。" else "精简摘要。"
+            }
             val sse = sseChunk(JSONObject().put("content", replyText), finishReason = "stop") +
                 usageChunk(JSONObject().put("prompt_tokens", 1200).put("completion_tokens", 20)) +
                 "data: [DONE]\n\n"
@@ -79,6 +97,7 @@ class AgentRuntimeRunExecutorCompactionTest {
                 baseUrl = "http://127.0.0.1:${server.address.port}",
                 apiKey = "fixture",
                 model = "fixture",
+                providerId = "fixture-provider",
                 systemPrompt = "固定规则",
                 terminalTools = false,
                 browserTools = false,
@@ -123,11 +142,32 @@ class AgentRuntimeRunExecutorCompactionTest {
                 handoff = handoff,
                 operation = AgentRuntimeWire.OP_CHAT,
             )
+            UsageLedgerRepository.upsertManualPrice(
+                providerId = config.providerId,
+                modelId = config.model,
+                inputMicros = 1_000_000,
+                outputMicros = 1_000_000,
+            )
             val chatOutcome = runtimeExecutor.execute(
                 session = AgentRuntimeSession(chatRequest.runId, operation = chatRequest.operation),
                 request = chatRequest,
             )
             assertTrue(chatOutcome.result.error.orEmpty(), chatOutcome.result.ok)
+
+            val rows = UsageLedgerRepository.entriesForConversation("conv-compact-cache")
+            assertEquals(1, rows.size)
+            assertEquals(1220L, rows.single().costMicros)
+            Prefs.localAgentPreferences()?.edit()
+                ?.putLong(Prefs.Keys.AGENT_BUDGET_MICROS, 1220L)
+                ?.putString(Prefs.Keys.AGENT_BUDGET_ACTION, "block")
+                ?.commit()
+            val blocked = chatRequest.copy(runId = "run-budget-block")
+            val blockedOutcome = runtimeExecutor.execute(
+                session = AgentRuntimeSession(blocked.runId, operation = blocked.operation),
+                request = blocked,
+            )
+            assertTrue(!blockedOutcome.result.ok)
+            assertEquals(1, capturedBodies.size)
 
             val compactRequest = AgentRuntimeWire.RunRequest(
                 runId = "run-compact",
@@ -147,6 +187,7 @@ class AgentRuntimeRunExecutorCompactionTest {
             )
             assertTrue(compactOutcome.result.error.orEmpty(), compactOutcome.result.ok)
 
+            assertEquals(rows, UsageLedgerRepository.entriesForConversation("conv-compact-cache"))
             assertEquals(2, capturedBodies.size)
             val chatBody = capturedBodies[0]
             val compactBody = capturedBodies[1]
@@ -160,6 +201,36 @@ class AgentRuntimeRunExecutorCompactionTest {
             assertEquals(chatTools.length(), compactTools.length())
             assertEquals(chatTools.toString(), compactTools.toString())
             assertEquals("none", compactBody.getString("tool_choice"))
+
+            Prefs.localAgentPreferences()?.edit()?.remove(Prefs.Keys.AGENT_BUDGET_MICROS)?.commit()
+            ProviderRepository.addProvider(OpenAiCompatibleProviderSetting(
+                id = "fixture-backup-provider",
+                name = "Fixture backup",
+                baseUrl = config.baseUrl,
+                apiKey = "fixture",
+                systemPrompt = "This backup prompt must never be sent",
+                models = listOf(Model("fixture-local-backup", "fixture-backup", "Fixture backup")),
+            ))
+            assertTrue(Prefs.setFailoverChain(listOf("fixture-local-backup")))
+            val failoverRequest = chatRequest.copy(
+                runId = "run-configured-failover",
+                config = config.copy(model = "fixture-offline"),
+            )
+            val failoverOutcome = runtimeExecutor.execute(
+                session = AgentRuntimeSession(failoverRequest.runId, operation = failoverRequest.operation),
+                request = failoverRequest,
+            )
+            assertTrue(failoverOutcome.result.error.orEmpty(), failoverOutcome.result.ok)
+            assertEquals("备用模型回答。", failoverOutcome.result.content)
+            val switches = capturedBodies.drop(2)
+            assertEquals(listOf("fixture-offline", "fixture-backup"), switches.map { it.getString("model") })
+            assertEquals(
+                switches[0].getJSONArray("messages").toString(),
+                switches[1].getJSONArray("messages").toString(),
+            )
+            val backupUsage = UsageLedgerRepository.entriesForConversation("conv-compact-cache")
+                .single { it.modelId == "fixture-backup" }
+            assertEquals("fixture-backup-provider", backupUsage.providerId)
         } finally {
             server.stop(0)
             serverExecutor.shutdownNow()

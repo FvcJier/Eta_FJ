@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v4.1 花费台账与预算。键名在 en / zh-Hans / zh-Hant 三份文件中保持一致。 -->
+    <string name="usage_group_summary">花费</string>
+    <string name="usage_today_title">今日</string>
+    <string name="usage_month_title">本月</string>
+    <string name="usage_cost_label">估算花费</string>
+    <string name="usage_tokens_label">Token</string>
+    <string name="usage_requests_label">请求数</string>
+    <string name="usage_unknown_price">单价未知</string>
+    <string name="usage_empty_title">还没有花费记录</string>
+    <string name="usage_empty_summary">模型首次回复后，这里会出现花费。</string>
+    <string name="usage_note_estimate">金额为按模型单价表折算的估算值。取不到单价的记录标为未知，金额记为 0。</string>
+
+    <string name="usage_group_budget">预算</string>
+    <string name="usage_budget_limit_title">上限</string>
+    <string name="usage_budget_limit_summary">0 表示不限制</string>
+    <string name="usage_budget_limit_hint">金额（美元），例如 5 或 2.50</string>
+    <string name="usage_budget_period_title">周期</string>
+    <string name="usage_budget_period_daily">今日</string>
+    <string name="usage_budget_period_monthly">本月</string>
+    <string name="usage_budget_action_title">达到上限时</string>
+    <string name="usage_budget_action_warn">提示</string>
+    <string name="usage_budget_action_warn_summary">给出提示并继续请求</string>
+    <string name="usage_budget_action_block">拦截</string>
+    <string name="usage_budget_action_block_summary">拒绝新的模型请求</string>
+    <string name="usage_budget_progress">%1$s / %2$s</string>
+    <string name="usage_budget_reached">%1$s花费 %2$s 已达到预算上限 %3$s</string>
+    <string name="usage_budget_save">保存上限</string>
+    <string name="usage_budget_saved">预算上限已保存</string>
+    <string name="usage_budget_invalid">请输入有效金额</string>
+
+    <string name="usage_group_models">按模型</string>
+    <string name="usage_model_row_title">%1$s / %2$s</string>
+    <string name="usage_model_row_summary">%1$s 次请求 · 输入 %2$s · 缓存 %3$s · 输出 %4$s</string>
+    <string name="usage_summary_row_summary">%1$s token · %2$s 次请求</string>
+
+    <string name="usage_group_prices">模型单价</string>
+    <string name="usage_prices_summary">单价按每百万 token 计。手动填写的值优先于目录价。</string>
+    <string name="usage_price_source_catalog">目录</string>
+    <string name="usage_price_source_manual">手动</string>
+    <string name="usage_price_source_unknown">未知</string>
+    <string name="usage_price_edit_title">%1$s / %2$s</string>
+    <string name="usage_price_input_label">输入，每百万 token</string>
+    <string name="usage_price_output_label">输出，每百万 token</string>
+    <string name="usage_price_cached_label">缓存输入，每百万 token</string>
+    <string name="usage_price_cache_write_label">缓存写入，每百万 token</string>
+    <string name="usage_price_manual_only">目录中没有这个模型的单价。请手动填写，否则它的花费一直是未知。</string>
+    <string name="usage_price_save">保存单价</string>
+    <string name="usage_price_saved">单价已保存</string>
+    <string name="usage_price_invalid">请输入非负金额</string>
+    <string name="usage_price_clear">清除手动单价</string>
+    <string name="usage_price_row_summary">输入 %1$s · 输出 %2$s · 缓存 %3$s</string>
+
+    <string name="usage_action_refresh">刷新</string>
+    <string name="usage_action_clear">清空台账</string>
+    <string name="usage_clear_title">清空花费台账？</string>
+    <string name="usage_clear_summary">所有花费记录与手动单价都会被删除，且无法恢复。</string>
+    <string name="usage_action_confirm">清空</string>
+    <string name="usage_cleared">台账已清空</string>
+</resources>

@@ -2,7 +2,7 @@
 
 **简体中文** | [English](README_EN.md)
 
-Eta FJ 是 [Mangi-11/Eta](https://github.com/Mangi-11/Eta) 的非官方 Android 二改版。本分支基于上游提交 [`33be0314`](https://github.com/Mangi-11/Eta/commit/33be0314b1cbbfdc93504b26425d48f937b9db80)，支持 Android 14+ 的 ARM64 设备。
+Eta FJ 是 [Mangi-11/Eta](https://github.com/Mangi-11/Eta) 的非官方 Android 二改版。本分支同步至上游提交 [`3dc41f20`](https://github.com/Mangi-11/Eta/commit/3dc41f20b51510322d10971285267c23f22bfae6)，支持 Android 14+ 的 ARM64 设备。
 
 [Eta FJ Releases](https://github.com/FvcJier/Eta_FJ/releases) · [本地构建](#本地构建) · [设备与权限](docs/ROOTLESS_SUPPORT.md)
 
@@ -15,6 +15,21 @@ Eta FJ 是 [Mangi-11/Eta](https://github.com/Mangi-11/Eta) 的非官方 Android 
 - **会话**　历史搜索定位到消息，改进会话统计弹层布局。
 - **模型与服务商**　一键批量测速、连接故障提示，以及 USA-零和元衡余额查询。
 - **独立安装**　Eta FJ 可与原版 Eta 并存。
+
+### v4.1 新增
+
+- **聊天体验**　换模型重答仅作用于所选回复，可用纯色、预设或个人照片作为聊天壁纸，并调整模糊度和卡片透明度。主设置列表精简为文字入口。
+
+- **模型可靠性**　备用模型故障转移链、OpenAI 侧稳定提示缓存键、工具结果优先的分层压缩。
+- **用量与预算**　按服务商与模型的花费台账、单价覆盖、日/月预算上限（提醒或拦截）。
+- **长期记忆**　结构化记忆事实库、对话后自动提取与确认、本地 BM25 检索。
+- **会话组织**　文件夹、标签、归档与批量操作，引用回复、消息内关键词高亮及消息多选删除。
+- **备份与导出**　口令加密备份、按域选择性导出、单会话 HTML 导出。
+- **多模态附件**　视频附件（原生上传或本地抽帧）、PDF 与 Office 文档预解析。
+- **安全与入口**　应用锁、外发域名确认、桌面快捷方式、快捷设置磁贴与小组件。
+- **语音**　可选唤醒词监听，默认关闭。
+
+本次同步还带来可折叠项目及工作目录、模型级协议与端点配置、本地 MCP 服务、界面缩放，以及 Android 平板和横屏适配。
 
 ## 上游功能
 
@@ -67,7 +82,7 @@ Eta 对标手机厂商预装的一方系统助手，围绕 Android 系统服务�
 
 ### 自主编排与移动工具箱
 
-- **并发 Subagent**：在独立上下文中同时运行多个子任务（内置 `explore`、`coder`、`plan` 及自定义模板），可单独配置轻量副模型并在聊天中实时查看步骤。
+- **并发 Subagent**：在隔离上下文中并行派发多个子任务，支持只读沙箱、继承父对话缓存前缀的 `fork` 派生与跨轮次续接，可指定轻量快速模型并行检索与编码执行，并在聊天中实时检视或单独停止。
 - **定时任务**：支持单次、周期与 Cron 后台自动运行，支持仅在有变化时提醒或静默归档，对话中即可让 Eta 创建与管理。
 - **移动端终端、Linux 与 Vibe Coding**：具备与桌面端 Coding Agent 同样完整的读写文件、代码编辑、搜索与命令执行能力，搭配 Alpine / Debian 完整 Linux 环境（免 Root PRoot / Root chroot），可在手机上自由写代码、做项目；同时提供为移动触控设备独立重新设计实现的 PTY 控制台，可直接运行 Claude Code、Codex 等 TUI，并支持后台常驻任务与文件管理。
 - **网页浏览与 AI 生图**：提供网页搜索与可随时接管的内置浏览器；原生接入 Gemini、OpenAI、xAI、豆包、通义千问、硅基流动六大渠道文生图与图生图，聊天内直接出图并归档画廊。
@@ -100,10 +115,10 @@ Eta 对标手机厂商预装的一方系统助手，围绕 Android 系统服务�
 
 ## 快速开始
 
-Eta FJ 的首个公开 APK 正在准备中。公开后可在 [Eta FJ Releases](https://github.com/FvcJier/Eta_FJ/releases) 下载。公开版包名为 `io.github.fvcjier.etafj`，可与原版并存，原版数据不会自动迁移。
+公开签名 APK 可在 [Eta FJ Releases](https://github.com/FvcJier/Eta_FJ/releases) 下载。公开版包名为 `io.github.fvcjier.etafj`，可与原版并存，原版数据不会自动迁移。
 
 1. 安装 Eta FJ 后，在「模型提供商」配置 API Key（或登录 Codex / Grok 订阅）并添加模型。
-2. 打开「权限健康」页面按需授予系统与工具权限，并在系统中为 Eta 开启自启动与后台锁定。
+2. 打开「权限管理」页面按需授予系统与工具权限，并在系统中为 Eta 开启自启动与后台锁定。
 3. （可选）进入「Linux 工具环境」安装发行版与常用工具。
 4. （可选，Root / LSPosed 设备）授予 Eta Root 权限，并在 LSPosed 管理器中激活 Eta 模块、勾选对应作用域后重启手机。
 

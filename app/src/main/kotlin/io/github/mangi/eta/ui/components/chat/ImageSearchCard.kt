@@ -1,5 +1,11 @@
 package io.github.mangi.eta.ui.components.chat
 
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.ExpandLess
+import top.yukonga.miuix.kmp.icon.symbol.ExpandMore1
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Search
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,11 +24,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -105,7 +106,7 @@ internal fun ImageSearchCard(id: String, searches: List<ToolActivityMessageUi>, 
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Icon(Icons.Rounded.Search, null, Modifier.size(19.dp), tint = colors.primary)
+                Icon(rememberSymbolVector(MiuixIcons.Symbol.Search), null, Modifier.size(19.dp), tint = colors.primary)
                 Text(stringResource(R.string.image_search_title), fontSize = 15.sp, fontWeight = FontWeight.Bold,
                     maxLines = 1, modifier = Modifier.alignByBaseline())
                 val badge = when {
@@ -287,7 +288,7 @@ private fun PixivExpandButton(expanded: Boolean, onClick: () -> Unit) {
     val label = stringResource(if (expanded) R.string.pixiv_collapse else R.string.pixiv_expand)
     Row(Modifier.heightIn(min = 40.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, Modifier.size(15.dp), tint = color)
+        Icon(if (expanded) rememberSymbolVector(MiuixIcons.Symbol.ExpandLess) else rememberSymbolVector(MiuixIcons.Symbol.ExpandMore1), null, Modifier.size(15.dp), tint = color)
         Text(label, fontSize = 12.sp, color = color, fontWeight = FontWeight.SemiBold)
     }
 }
@@ -322,7 +323,7 @@ private fun PixivArtwork(
         if (failed && onClick != null) {
             Box(Modifier.align(Alignment.Center).size(48.dp)
                 .clickable(role = Role.Button) { retry++ }, contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Refresh, stringResource(R.string.pixiv_retry_image), Modifier.size(24.dp))
+                Icon(rememberSymbolVector(MiuixIcons.Symbol.Refresh), stringResource(R.string.pixiv_retry_image), Modifier.size(24.dp))
             }
         }
         if (front) {

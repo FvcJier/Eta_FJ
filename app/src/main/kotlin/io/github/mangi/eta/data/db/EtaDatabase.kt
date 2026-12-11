@@ -27,8 +27,16 @@ import androidx.room.migration.Migration
         UserPersonaEntity::class,
         ScheduledTaskEntity::class,
         ScheduledTaskRunEntity::class,
+        ProjectEntity::class,
+        SubagentSessionEntity::class,
+        ConversationFolderEntity::class,
+        ConversationTagEntity::class,
+        ConversationTagLinkEntity::class,
+        MemoryFactEntity::class,
+        UsageLedgerEntity::class,
+        ModelPriceEntity::class,
     ],
-    version = 31,
+    version = 37,
     exportSchema = false,
 )
 internal abstract class EtaDatabase : RoomDatabase() {
@@ -39,6 +47,11 @@ internal abstract class EtaDatabase : RoomDatabase() {
     abstract fun mcpServerDao(): McpServerDao
     abstract fun characterDao(): CharacterDao
     abstract fun scheduledTaskDao(): ScheduledTaskDao
+    abstract fun projectDao(): ProjectDao
+    abstract fun subagentSessionDao(): SubagentSessionDao
+    abstract fun conversationOrganizeDao(): ConversationOrganizeDao
+    abstract fun memoryFactDao(): MemoryFactDao
+    abstract fun usageLedgerDao(): UsageLedgerDao
 
     companion object {
         @Volatile
@@ -77,10 +90,22 @@ internal abstract class EtaDatabase : RoomDatabase() {
                         MIGRATION_28_29,
                         MIGRATION_29_30,
                         MIGRATION_30_31,
+                        MIGRATION_31_32,
+                        MIGRATION_32_33,
+                        MIGRATION_33_34,
+                        MIGRATION_34_35,
+                        MIGRATION_35_36,
+                        MIGRATION_36_37,
                     )
                     .addCallback(object : Callback() {
-                        override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) { createTextChunkCleanup(db) }
-                        override fun onOpen(db: androidx.sqlite.db.SupportSQLiteDatabase) { createTextChunkCleanup(db) }
+                        override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                            createTextChunkCleanup(db)
+                            createSubagentCleanup(db)
+                        }
+                        override fun onOpen(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                            createTextChunkCleanup(db)
+                            createSubagentCleanup(db)
+                        }
                     })
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
@@ -228,14 +253,200 @@ internal abstract class EtaDatabase : RoomDatabase() {
             )
         }
 
+        internal val MIGRATION_31_32 = Migration(31, 32) { database ->
+            ensureProjectSchema(database)
+        }
+
+        private fun ensureProjectSchema(database: androidx.sqlite.db.SupportSQLiteDatabase) {
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS projects (" +
+                    "id TEXT NOT NULL PRIMARY KEY, " +
+                    "name TEXT NOT NULL, " +
+                    "instructions TEXT NOT NULL, " +
+                    "working_dir_kind TEXT NOT NULL DEFAULT 'none', " +
+                    "working_dir_path TEXT, " +
+                    "created_at INTEGER NOT NULL, " +
+                    "updated_at INTEGER NOT NULL)"
+            )
+            addColumnIfMissing(database, "conversations", "project_id", "TEXT")
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_conversations_project_id ON conversations (project_id)"
+            )
+        }
+
+        internal val MIGRATION_32_33 = Migration(32, 33) { database ->
+            // Local FJ 4.1 builds also used version 32, before projects existed.
+            ensureProjectSchema(database)
+            database.execSQL("ALTER TABLE provider_models ADD COLUMN api_protocol_override TEXT")
+            database.execSQL("ALTER TABLE provider_models ADD COLUMN base_url_override TEXT")
+        }
+
+        internal val MIGRATION_33_34 = Migration(33, 34) { database ->
+            database.execSQL("ALTER TABLE provider_models ADD COLUMN max_output_tokens INTEGER")
+        }
+
+        internal val MIGRATION_34_35 = Migration(34, 35) { database ->
+            database.execSQL("ALTER TABLE provider_models ADD COLUMN reasoning_field TEXT")
+        }
+
+        internal val MIGRATION_35_36 = Migration(35, 36) { database ->
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS subagent_sessions (" +
+                    "id TEXT NOT NULL, " +
+                    "session_scope_key TEXT NOT NULL, " +
+                    "subagent_id TEXT NOT NULL, " +
+                    "conversation_id TEXT, " +
+                    "parent_tool_call_id TEXT NOT NULL, " +
+                    "description TEXT NOT NULL, " +
+                    "prompt TEXT NOT NULL, " +
+                    "readonly_mode INTEGER NOT NULL, " +
+                    "forked_context INTEGER NOT NULL, " +
+                    "model_id TEXT NOT NULL, " +
+                    "model_display_name TEXT NOT NULL, " +
+                    "status TEXT NOT NULL, " +
+                    "stop_reason TEXT NOT NULL, " +
+                    "transcript_json TEXT NOT NULL, " +
+                    "steps_json TEXT NOT NULL, " +
+                    "output_text TEXT NOT NULL, " +
+                    "error_text TEXT, " +
+                    "usage_json TEXT NOT NULL, " +
+                    "total_tool_steps INTEGER NOT NULL, " +
+                    "has_sensitive_reads INTEGER NOT NULL, " +
+                    "created_at INTEGER NOT NULL, " +
+                    "updated_at INTEGER NOT NULL, " +
+                    "PRIMARY KEY(id))"
+            )
+            database.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS index_subagent_sessions_session_scope_key_subagent_id " +
+                    "ON subagent_sessions(session_scope_key, subagent_id)"
+            )
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_subagent_sessions_conversation_id " +
+                    "ON subagent_sessions(conversation_id)"
+            )
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_subagent_sessions_updated_at " +
+                    "ON subagent_sessions(updated_at)"
+            )
+            createTextChunkCleanup(database)
+            createSubagentCleanup(database)
+        }
+
+        private fun createSubagentCleanup(database: androidx.sqlite.db.SupportSQLiteDatabase) {
+            if (!hasTable(database, "subagent_sessions")) return
+            database.execSQL(
+                "CREATE TRIGGER IF NOT EXISTS conversations_subagent_cleanup AFTER DELETE ON conversations " +
+                    "BEGIN DELETE FROM subagent_sessions WHERE conversation_id = OLD.id OR session_scope_key = OLD.id; END"
+            )
+        }
+
+        private fun hasTable(database: androidx.sqlite.db.SupportSQLiteDatabase, name: String): Boolean =
+            database.query(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+                arrayOf(name),
+            ).use { it.moveToFirst() }
+
+        internal val MIGRATION_36_37 = Migration(36, 37) { database ->
+            addColumnIfMissing(database, "conversations", "folder_id", "TEXT")
+            addColumnIfMissing(database, "conversations", "is_archived", "INTEGER NOT NULL DEFAULT 0")
+            addColumnIfMissing(database, "conversation_messages", "quote_message_id", "TEXT")
+            addColumnIfMissing(database, "conversation_messages", "quote_excerpt", "TEXT NOT NULL DEFAULT ''")
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS conversation_folders (" +
+                    "id TEXT NOT NULL, name TEXT NOT NULL, sort_order INTEGER NOT NULL, " +
+                    "created_at INTEGER NOT NULL, PRIMARY KEY(id))"
+            )
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS conversation_tags (" +
+                    "id TEXT NOT NULL, name TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(id))"
+            )
+            database.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS index_conversation_tags_name ON conversation_tags (name)"
+            )
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS conversation_tag_links (" +
+                    "conversation_id TEXT NOT NULL, tag_id TEXT NOT NULL, " +
+                    "PRIMARY KEY(conversation_id, tag_id), " +
+                    "FOREIGN KEY(conversation_id) REFERENCES conversations(id) " +
+                    "ON UPDATE NO ACTION ON DELETE CASCADE, " +
+                    "FOREIGN KEY(tag_id) REFERENCES conversation_tags(id) " +
+                    "ON UPDATE NO ACTION ON DELETE CASCADE)"
+            )
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_conversation_tag_links_tag_id " +
+                    "ON conversation_tag_links (tag_id)"
+            )
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS memory_facts (" +
+                    "id TEXT NOT NULL, content TEXT NOT NULL, category TEXT NOT NULL, " +
+                    "conversation_id TEXT, source_message_id TEXT, confidence REAL NOT NULL, " +
+                    "expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL, " +
+                    "updated_at INTEGER NOT NULL, is_confirmed INTEGER NOT NULL, " +
+                    "last_used_at INTEGER NOT NULL, PRIMARY KEY(id))"
+            )
+            database.execSQL("CREATE INDEX IF NOT EXISTS index_memory_facts_category ON memory_facts (category)")
+            database.execSQL("CREATE INDEX IF NOT EXISTS index_memory_facts_expires_at ON memory_facts (expires_at)")
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_memory_facts_conversation_id_created_at " +
+                    "ON memory_facts (conversation_id, created_at)"
+            )
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS usage_ledger (" +
+                    "id TEXT NOT NULL, conversation_id TEXT, provider_id TEXT NOT NULL, " +
+                    "model_id TEXT NOT NULL, input_tokens INTEGER NOT NULL, " +
+                    "output_tokens INTEGER NOT NULL, cached_tokens INTEGER NOT NULL, " +
+                    "cache_write_tokens INTEGER NOT NULL, reasoning_tokens INTEGER NOT NULL, " +
+                    "cost_micros INTEGER NOT NULL, currency TEXT NOT NULL, " +
+                    "price_source TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(id))"
+            )
+            database.execSQL("CREATE INDEX IF NOT EXISTS index_usage_ledger_created_at ON usage_ledger (created_at)")
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_usage_ledger_conversation_id_created_at " +
+                    "ON usage_ledger (conversation_id, created_at)"
+            )
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_usage_ledger_provider_id_model_id " +
+                    "ON usage_ledger (provider_id, model_id)"
+            )
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS model_prices (" +
+                    "provider_id TEXT NOT NULL, model_id TEXT NOT NULL, " +
+                    "input_micros INTEGER NOT NULL, output_micros INTEGER NOT NULL, " +
+                    "cached_input_micros INTEGER NOT NULL, cache_write_micros INTEGER NOT NULL, " +
+                    "currency TEXT NOT NULL, source TEXT NOT NULL, updated_at INTEGER NOT NULL, " +
+                    "PRIMARY KEY(provider_id, model_id))"
+            )
+        }
+
+        private fun addColumnIfMissing(
+            database: androidx.sqlite.db.SupportSQLiteDatabase,
+            table: String,
+            column: String,
+            definition: String,
+        ) {
+            val exists = database.query("PRAGMA table_info($table)").use { cursor ->
+                val name = cursor.getColumnIndexOrThrow("name")
+                var found = false
+                while (!found && cursor.moveToNext()) {
+                    found = cursor.getString(name) == column
+                }
+                found
+            }
+            if (!exists) database.execSQL("ALTER TABLE $table ADD COLUMN $column $definition")
+        }
+
+
         private fun createTextChunkCleanup(database: androidx.sqlite.db.SupportSQLiteDatabase) {
             mapOf("runtime_results" to "run_id", "runtime_archive_runs" to "archive_run_id",
                 "runtime_inflight_runs" to "run_id", "conversation_context_checkpoints" to "conversation_id",
                 "conversation_messages" to "id", "conversations" to "id",
                 "mcp_servers" to "id")
-                .plus(if (database.version >= 21 || database.query(
-                    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'roleplay_characters'"
-                ).use { it.moveToFirst() }) mapOf("roleplay_characters" to "id", "roleplay_user_persona" to "id") else emptyMap())
+                .plus(if (database.version >= 21 || hasTable(database, "roleplay_characters")) {
+                    mapOf("roleplay_characters" to "id", "roleplay_user_persona" to "id")
+                } else emptyMap())
+                .plus(if (database.version >= 36 || hasTable(database, "subagent_sessions")) {
+                    mapOf("subagent_sessions" to "id")
+                } else emptyMap())
                 .forEach { (table, key) ->
                     database.execSQL("CREATE TRIGGER IF NOT EXISTS ${table}_text_cleanup AFTER DELETE ON $table " +
                         "BEGIN DELETE FROM agent_text_chunks WHERE owner_table = '$table' AND owner_id = OLD.$key; END")

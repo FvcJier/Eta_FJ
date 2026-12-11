@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v4.1 花费台账与预算。键名在 en / zh-Hans / zh-Hant 三份文件中保持一致。 -->
+    <string name="usage_group_summary">Spending</string>
+    <string name="usage_today_title">Today</string>
+    <string name="usage_month_title">This month</string>
+    <string name="usage_cost_label">Estimated cost</string>
+    <string name="usage_tokens_label">Tokens</string>
+    <string name="usage_requests_label">Requests</string>
+    <string name="usage_unknown_price">Price unknown</string>
+    <string name="usage_empty_title">No spending recorded yet</string>
+    <string name="usage_empty_summary">Cost appears here after the first model reply.</string>
+    <string name="usage_note_estimate">Amounts are estimates computed from the model price table. Entries without a known price are recorded as unknown and cost 0.</string>
+
+    <string name="usage_group_budget">Budget</string>
+    <string name="usage_budget_limit_title">Limit</string>
+    <string name="usage_budget_limit_summary">0 means no limit</string>
+    <string name="usage_budget_limit_hint">Amount in USD, e.g. 5 or 2.50</string>
+    <string name="usage_budget_period_title">Period</string>
+    <string name="usage_budget_period_daily">Today\'s</string>
+    <string name="usage_budget_period_monthly">This month\'s</string>
+    <string name="usage_budget_action_title">When the limit is reached</string>
+    <string name="usage_budget_action_warn">Warn</string>
+    <string name="usage_budget_action_warn_summary">Show a notice and keep going</string>
+    <string name="usage_budget_action_block">Block</string>
+    <string name="usage_budget_action_block_summary">Refuse new model requests</string>
+    <string name="usage_budget_progress">%1$s of %2$s</string>
+    <string name="usage_budget_reached">%1$s spending of %2$s has reached the budget limit of %3$s</string>
+    <string name="usage_budget_save">Save limit</string>
+    <string name="usage_budget_saved">Budget limit saved</string>
+    <string name="usage_budget_invalid">Enter a valid amount</string>
+
+    <string name="usage_group_models">By model</string>
+    <string name="usage_model_row_title">%1$s / %2$s</string>
+    <string name="usage_model_row_summary">%1$s requests · in %2$s · cached %3$s · out %4$s</string>
+    <string name="usage_summary_row_summary">%1$s tokens · %2$s requests</string>
+
+    <string name="usage_group_prices">Model prices</string>
+    <string name="usage_prices_summary">Prices are per million tokens. Manual entries override the catalog.</string>
+    <string name="usage_price_source_catalog">Catalog</string>
+    <string name="usage_price_source_manual">Manual</string>
+    <string name="usage_price_source_unknown">Unknown</string>
+    <string name="usage_price_edit_title">%1$s / %2$s</string>
+    <string name="usage_price_input_label">Input, per million tokens</string>
+    <string name="usage_price_output_label">Output, per million tokens</string>
+    <string name="usage_price_cached_label">Cached input, per million tokens</string>
+    <string name="usage_price_cache_write_label">Cache write, per million tokens</string>
+    <string name="usage_price_manual_only">No catalog price is available for this model. Fill in the prices manually, otherwise its cost stays unknown.</string>
+    <string name="usage_price_save">Save price</string>
+    <string name="usage_price_saved">Price saved</string>
+    <string name="usage_price_invalid">Enter non-negative amounts</string>
+    <string name="usage_price_clear">Clear manual price</string>
+    <string name="usage_price_row_summary">in %1$s · out %2$s · cached %3$s</string>
+
+    <string name="usage_action_refresh">Refresh</string>
+    <string name="usage_action_clear">Clear ledger</string>
+    <string name="usage_clear_title">Clear the spending ledger?</string>
+    <string name="usage_clear_summary">All recorded entries and manual prices are deleted. This cannot be undone.</string>
+    <string name="usage_action_confirm">Clear</string>
+    <string name="usage_cleared">Ledger cleared</string>
+</resources>

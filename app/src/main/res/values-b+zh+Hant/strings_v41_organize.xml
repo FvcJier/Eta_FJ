@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v4.1 會話組織與訊息級能力：資料夾、標籤、封存、批次操作、引用回覆、關鍵詞高亮。 -->
+    <string name="v41_organize_folders_title">資料夾</string>
+    <string name="v41_organize_folders_empty">尚無資料夾</string>
+    <string name="v41_organize_folder_name">資料夾名稱</string>
+    <string name="v41_organize_folder_add">新增資料夾</string>
+    <string name="v41_organize_folder_rename">重新命名資料夾</string>
+    <string name="v41_organize_folder_delete_title">刪除資料夾</string>
+    <string name="v41_organize_folder_delete_summary">資料夾內的會話會保留，並退回未分類。</string>
+    <string name="v41_organize_folder_move_up">上移資料夾</string>
+    <string name="v41_organize_folder_move_down">下移資料夾</string>
+    <string name="v41_organize_folder_count">%1$d 個會話</string>
+    <string name="v41_organize_folder_name_empty">請輸入資料夾名稱</string>
+    <string name="v41_organize_folder_saved">資料夾已儲存</string>
+    <string name="v41_organize_folder_save_failed">資料夾儲存失敗</string>
+
+    <string name="v41_organize_tags_title">標籤</string>
+    <string name="v41_organize_tags_empty">尚無標籤</string>
+    <string name="v41_organize_tag_name">標籤名稱</string>
+    <string name="v41_organize_tag_add">新增標籤</string>
+    <string name="v41_organize_tag_rename">重新命名標籤</string>
+    <string name="v41_organize_tag_delete_title">刪除標籤</string>
+    <string name="v41_organize_tag_delete_summary">該標籤會從所有使用它的會話上移除。</string>
+    <string name="v41_organize_tag_name_empty">請輸入標籤名稱</string>
+    <string name="v41_organize_tag_duplicate">同名標籤已存在</string>
+    <string name="v41_organize_tag_saved">標籤已儲存</string>
+    <string name="v41_organize_tag_save_failed">標籤儲存失敗</string>
+    <string name="v41_organize_note">資料夾與標籤依會話儲存；刪除資料夾或標籤不會刪除任何會話。</string>
+
+    <string name="v41_organize_section_folders">資料夾</string>
+    <string name="v41_organize_section_uncategorized">未分類</string>
+    <string name="v41_organize_section_archived">已封存</string>
+    <string name="v41_organize_section_main">會話</string>
+
+    <string name="v41_organize_view_main">會話</string>
+    <string name="v41_organize_view_archived">已封存</string>
+    <string name="v41_organize_toggle_archived">顯示已封存</string>
+    <string name="v41_organize_archived_empty">沒有已封存的會話</string>
+
+    <string name="v41_organize_batch_select">選擇會話</string>
+    <string name="v41_organize_batch_exit">結束多選</string>
+    <string name="v41_organize_batch_selected">已選 %1$d 個</string>
+    <string name="v41_organize_batch_move">移至資料夾</string>
+    <string name="v41_organize_batch_tag">加標籤</string>
+    <string name="v41_organize_batch_archive">封存</string>
+    <string name="v41_organize_batch_unarchive">還原</string>
+    <string name="v41_organize_batch_delete">刪除</string>
+    <string name="v41_organize_batch_delete_title">刪除會話</string>
+    <string name="v41_organize_batch_delete_summary">將永久刪除 %1$d 個會話。</string>
+    <string name="v41_organize_batch_done">完成</string>
+    <string name="v41_organize_pick_folder">選擇資料夾</string>
+    <string name="v41_organize_pick_tag">新增標籤</string>
+    <string name="v41_organize_tag_hint">輸入標籤名稱</string>
+    <string name="v41_organize_no_suggestions">沒有相符的標籤</string>
+
+    <string name="v41_organize_action_archive">封存</string>
+    <string name="v41_organize_action_unarchive">還原</string>
+    <string name="v41_organize_action_move">移至資料夾</string>
+    <string name="v41_organize_action_tag">加標籤</string>
+    <string name="v41_organize_action_untag">移除標籤</string>
+
+    <string name="v41_quote_action">引用回覆</string>
+    <string name="v41_quote_bar_label">引用</string>
+    <string name="v41_quote_bar_clear">取消引用</string>
+    <string name="v41_quote_jump">跳至被引用的訊息</string>
+    <string name="v41_quote_missing">被引用的訊息已無法使用</string>
+
+    <string name="v41_message_select">選擇訊息</string>
+    <string name="v41_message_select_exit">結束多選</string>
+    <string name="v41_message_selected">已選 %1$d 則</string>
+    <string name="v41_message_delete_selected">刪除所選</string>
+    <string name="v41_message_delete_title">刪除訊息</string>
+    <string name="v41_message_delete_summary">將永久刪除 %1$d 則訊息。</string>
+    <string name="v41_message_select_all">全選</string>
+</resources>

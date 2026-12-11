@@ -79,6 +79,37 @@ sealed interface AppRoute : NavKey {
     data object AppearanceSettings : AppRoute
 
     @Serializable
+    data object ArmorSettings : AppRoute
+
+    /** 模型故障转移链与缓存策略。 */
+    @Serializable
+    data object ModelFailoverSettings : AppRoute
+
+    /** 花费台账、单价与预算。 */
+    @Serializable
+    data object UsageSettings : AppRoute
+
+    /** 长期记忆事实库与自动提取。 */
+    @Serializable
+    data object MemoryFacts : AppRoute
+
+    /** 会话文件夹与标签管理。 */
+    @Serializable
+    data object ConversationOrganize : AppRoute
+
+    /** 应用锁与外发确认。 */
+    @Serializable
+    data object SecuritySettings : AppRoute
+
+    /** 视频附件与文档预解析。 */
+    @Serializable
+    data object AttachmentSettings : AppRoute
+
+    /** 语音唤醒词。 */
+    @Serializable
+    data object WakeWordSettings : AppRoute
+
+    @Serializable
     data object SpeechSettings : AppRoute
 
     @Serializable
@@ -124,11 +155,17 @@ sealed interface AppRoute : NavKey {
     data class McpServerDetail(val serverId: String) : AppRoute
 
     @Serializable
+    data object McpServerHost : AppRoute
+
+    @Serializable
+    data object McpServerCalls : AppRoute
+
+    @Serializable
     data class ModelProviderDetail(val providerId: String) : AppRoute
 
     @Serializable
-    data class ModelProviderNew(val providerType: NewProviderType) : AppRoute
+    data class ModelProviderNew(val providerType: NewProviderType = NewProviderType.Custom) : AppRoute
 }
 
 @Serializable
-enum class NewProviderType { OpenAiCompatible, Anthropic, Gemini }
+enum class NewProviderType { Custom, OpenAiCompatible, Anthropic, Gemini }

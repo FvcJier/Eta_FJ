@@ -1,7 +1,7 @@
 package io.github.mangi.eta.agent.model.provider
 
 import io.github.mangi.eta.agent.auth.ProviderAuthException
-import io.github.mangi.eta.agent.model.AgentConversationCodec
+import io.github.mangi.eta.agent.model.AgentMessage
 import io.github.mangi.eta.agent.runtime.AgentRunController
 import io.github.mangi.eta.agent.runtime.AgentTokenUsage
 import io.github.mangi.eta.data.model.Model
@@ -18,7 +18,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import org.json.JSONArray
 
 internal enum class ModelSpeedStatus {
     SUCCESS, TIMEOUT, AUTHENTICATION, RATE_LIMIT, NO_TEXT, FAILURE;
@@ -78,8 +77,7 @@ internal object ModelSpeedTest {
         val effort = speedTestEffort(config, client.capabilities.endpoint)
         val request = ProviderRequest(
             config = config.copy(reasoningEffort = effort),
-            messages = JSONArray().put(AgentConversationCodec.userTextMessage(PROMPT)),
-            tools = JSONArray(),
+            messages = listOf(AgentMessage.userText(PROMPT)),
             purpose = ProviderRequestPurpose.MODEL_SPEED_TEST,
         )
         return withTimeoutOrNull(timeoutMs) {
@@ -91,7 +89,7 @@ internal object ModelSpeedTest {
                     try {
                         controller.throwIfCancelled()
                         val result = client.complete(request, controller, recorder::onEvent)
-                        continuation.resume(recorder.finish(result.assistantMessage.optString("content")))
+                        continuation.resume(recorder.finish(result.assistantMessage.textContent))
                     } catch (cancelled: CancellationException) {
                         continuation.cancel(cancelled)
                     } catch (failure: Exception) {

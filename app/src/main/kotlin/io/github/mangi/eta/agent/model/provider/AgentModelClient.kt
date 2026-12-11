@@ -1,5 +1,8 @@
 package io.github.mangi.eta.agent.model.provider
 
+import io.github.mangi.eta.agent.model.failover.ModelFailoverChain
+import io.github.mangi.eta.agent.runtime.AgentTokenUsage
+
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.runtime.ipc.AgentEvent
 import io.github.mangi.eta.agent.runtime.AgentRunController
@@ -30,13 +33,19 @@ import org.json.JSONArray
 import org.json.JSONObject
 import io.github.mangi.eta.agent.model.AgentContextSnapshot
 import io.github.mangi.eta.agent.model.AgentConversationCodec
+import io.github.mangi.eta.agent.model.AgentFileReferenceKind
+import io.github.mangi.eta.agent.model.AgentFileReferencePromptCodec
 import io.github.mangi.eta.agent.model.AgentLoop
+import io.github.mangi.eta.agent.model.AgentMessage
 import io.github.mangi.eta.agent.model.AgentPromptBuilder
 import io.github.mangi.eta.agent.model.AgentToolBatchRecovery
+import io.github.mangi.eta.agent.model.AgentToolDefinition
 import io.github.mangi.eta.agent.model.AssistantScreenContextProjection
 import io.github.mangi.eta.agent.model.catalog.AgentToolCatalog
 import io.github.mangi.eta.agent.model.format.AgentTraceFormatter
-import io.github.mangi.eta.agent.model.provider.gemini.GeminiEphemeralState
+import io.github.mangi.eta.agent.tool.AttachmentVideoStore
+import io.github.mangi.eta.agent.model.format.CitationSource
+import io.github.mangi.eta.agent.subagent.SubagentActivitySnapshot
 
 internal object AgentModelClient {
     private val json = Json {
@@ -51,12 +60,13 @@ internal object AgentModelClient {
             runCatching {
                 json.decodeFromString<ModelConfig>(runtimeJson)
             }.getOrNull()?.let { runtime ->
-                val thinkingAllowed = Prefs.isEnabled(Prefs.Keys.AGENT_THINKING_ENABLED)
-                val effort = if (thinkingAllowed) {
-                    runtime.effectiveReasoningEffort
-                } else {
-                    ReasoningEffort.OFF
-                }
+                val requestedEffort = Prefs.defaultReasoningEffort()
+                val effort = runtime.reasoningCapabilities?.normalize(requestedEffort)
+                    ?: if (requestedEffort == ReasoningEffort.OFF) {
+                        ReasoningEffort.OFF
+                    } else {
+                        runtime.effectiveReasoningEffort
+                    }
                 return runtime.copy(
                     terminalTools = Prefs.isEnabled(Prefs.Keys.AGENT_TERMINAL_TOOLS),
                     browserTools = Prefs.isEnabled(Prefs.Keys.AGENT_BROWSER_TOOLS),
@@ -72,6 +82,7 @@ internal object AgentModelClient {
                 )
             }
         }
+        val defaultEffort = Prefs.defaultReasoningEffort()
         return ModelConfig(
             providerId = "builtin-openai",
             providerName = "OpenAI",
@@ -95,10 +106,8 @@ internal object AgentModelClient {
                 Prefs.isEnabled(Prefs.Keys.AGENT_DEVICE_SENSITIVE_READ_TOOLS),
             deviceSensitiveActionTools =
                 Prefs.isEnabled(Prefs.Keys.AGENT_DEVICE_SENSITIVE_ACTION_TOOLS),
-            thinkingEnabled = Prefs.isEnabled(Prefs.Keys.AGENT_THINKING_ENABLED),
-            reasoningEffort = ReasoningEffort.fromLegacy(
-                Prefs.isEnabled(Prefs.Keys.AGENT_THINKING_ENABLED)
-            ),
+            thinkingEnabled = defaultEffort.enablesReasoning,
+            reasoningEffort = defaultEffort,
         )
     }
 
@@ -123,14 +132,45 @@ internal object AgentModelClient {
         roleplayContext: RoleplayRunContext? = null,
         rewriteReply: Boolean = false,
         assistantScreenContext: String = "",
+        armorContext: String = "",
         extraSystemContext: String = "",
         toolFilter: ((JSONArray) -> JSONArray)? = null,
+        videos: List<VideoAttachment> = emptyList(),
+        maxRounds: Int? = null,
+        repeatToolBreakerEnabled: Boolean = false,
+        subagentsDigestProvider: (() -> String)? = null,
+        onForkHistoryProviderReady: ((() -> List<ConversationMessage>) -> Unit)? = null,
         onContextSnapshot: (AgentContextSnapshot) -> Unit = {},
         onTranscript: (List<ConversationMessage>) -> Unit = {},
+        failoverCandidates: List<ModelFailoverChain.Resolved> = emptyList(),
+        failoverStatusCodes: Set<Int> = emptySet(),
+        onRoundUsage: (ModelConfig, AgentTokenUsage) -> Unit = { _, _ -> },
         onEvent: (AgentEvent) -> Unit = {}
     ): ModelResponse.Text {
         config.validate()
         val initialCapabilities = capabilitiesProvider()
+        // 视频附件由附件链按 prompt 里出现的本地路径暂存；这里取走并清空，
+        // 保证视频本体只在本次 run 出现，不会跨会话或跨 run 残留。
+        // 压缩与改写回复不携带用户附件：这两种用途不重放用户输入，
+        // 取走暂存视频只会让它在真正发送时消失。
+        val effectiveVideos = if (videos.isNotEmpty() || compactOnly || rewriteReply) {
+            videos
+        } else {
+            AttachmentVideoStore.drainFor(
+                AgentFileReferencePromptCodec.parse(prompt).references
+                    .filter { it.kind == AgentFileReferenceKind.Video }
+                    .map { it.absolutePath },
+            ).map { pending ->
+                VideoAttachment(
+                    reference = pending.reference,
+                    mimeType = pending.mimeType,
+                    bytes = pending.bytes,
+                    durationMillis = pending.durationMillis,
+                    width = pending.width.takeIf { it > 0 },
+                    height = pending.height.takeIf { it > 0 },
+                )
+            }
+        }
         val messages = AgentPromptBuilder.buildInitialMessages(
             config,
             prompt,
@@ -141,23 +181,28 @@ internal object AgentModelClient {
             rootAvailable = initialCapabilities.rootAvailable,
             roleplayContext = roleplayContext,
             executionContext = executionContext,
+            armorContext = armorContext,
             extraSystemContext = extraSystemContext,
-        )
+            videos = effectiveVideos,
+        ).toMutableList()
         if (rewriteReply) {
-            messages.put(messages.length() - 1, AgentConversationCodec.userTextMessage(
+            messages[messages.lastIndex] = AgentMessage.userText(
                 "请只改写下面这条角色回复，保持已有事实与实际工具结果，以当前角色设定改善表达。" +
                     "这不是重新执行任务；不得调用任何工具、重读设备、更新记忆或编造缺失证据。只输出替代正文。\n" +
                     "<reply_to_rewrite>\n$prompt\n</reply_to_rewrite>",
-            ))
+            )
         } else if (!compactOnly) {
-            messages.getJSONObject(messages.length() - 1).put("_eta_message_id", initialUserMessageId)
-            AssistantScreenContextProjection.attach(messages.getJSONObject(messages.length() - 1), assistantScreenContext)
+            val initialUser = messages.last() as AgentMessage.User
+            messages[messages.lastIndex] = AssistantScreenContextProjection.attach(
+                initialUser.copy(
+                    messageId = initialUserMessageId,
+                    isRunStart = true,
+                ),
+                assistantScreenContext,
+            )
         }
-        if (!compactOnly && config.providerType == ProviderTypes.GEMINI) {
-            GeminiEphemeralState.markRunStart(messages.getJSONObject(messages.length() - 1))
-        }
-        if (compactOnly) messages.remove(messages.length() - 1)
-        val transcript = JSONArray()
+        if (compactOnly) messages.removeAt(messages.lastIndex)
+        val transcript = mutableListOf<AgentMessage>()
         // 旧 history 中的无效消息可能在组装时被跳过，系统边界不能由 history 条数倒推。
         val systemCount = AgentPromptBuilder.buildSystemMessages(
             config,
@@ -166,10 +211,11 @@ internal object AgentModelClient {
             initialCapabilities.rootAvailable,
             roleplayContext,
             executionContext,
+            armorContext,
             extraSystemContext,
-        ).length()
-        fun toolsFor(capabilities: AgentToolCapabilities): JSONArray {
-            if (rewriteReply) return JSONArray()
+        ).size
+        fun toolsFor(capabilities: AgentToolCapabilities): List<AgentToolDefinition> {
+            if (rewriteReply) return emptyList()
             val tools = AgentToolCatalog.build(
                 terminalTools = config.terminalTools,
                 browserTools = config.browserTools,
@@ -187,14 +233,15 @@ internal object AgentModelClient {
             for (index in 0 until additionalTools.length()) {
                 tools.put(additionalTools.opt(index))
             }
-            return toolFilter?.invoke(tools) ?: tools
+            val filtered = toolFilter?.invoke(tools) ?: tools
+            return AgentToolDefinition.fromJsonArray(filtered)
         }
         val tools = toolsFor(initialCapabilities)
         onEvent(
             AgentEvent.RunStarted(
                 initialImages = images.size,
                 initialImageBytes = images.sumOf { it.bytes },
-                toolCount = tools.length(),
+                toolCount = tools.size,
                 terminalTools = config.terminalTools
             )
         )
@@ -202,7 +249,7 @@ internal object AgentModelClient {
         // Root 授权真正变化时整体重建；其余能力只增不减：短暂不可用的工具仍保留，执行时自行报告错误码。
         var promptRootAvailable = initialCapabilities.rootAvailable
         var publishedTools = tools
-        fun toolsForRound(): JSONArray {
+        fun toolsForRound(): List<AgentToolDefinition> {
             val capabilities = capabilitiesProvider()
             if (capabilities.rootAvailable != promptRootAvailable) {
                 val systemMessages = AgentPromptBuilder.buildSystemMessages(
@@ -212,21 +259,20 @@ internal object AgentModelClient {
                     capabilities.rootAvailable,
                     roleplayContext,
                     executionContext,
+                    armorContext,
                     extraSystemContext,
                 )
-                for (index in 0 until systemMessages.length()) {
-                    messages.put(index, systemMessages.getJSONObject(index))
+                for (index in systemMessages.indices) {
+                    messages[index] = systemMessages[index]
                 }
                 promptRootAvailable = capabilities.rootAvailable
                 publishedTools = toolsFor(capabilities)
                 return publishedTools
             }
-            val published = toolNames(publishedTools)
-            val added = toolsFor(capabilities).let { fresh ->
-                (0 until fresh.length()).map(fresh::getJSONObject).filter { toolName(it) !in published }
-            }
+            val published = publishedTools.mapTo(mutableSetOf()) { it.name }
+            val added = toolsFor(capabilities).filter { it.name !in published }
             if (added.isNotEmpty()) {
-                publishedTools = JSONArray(publishedTools.toString()).also { merged -> added.forEach(merged::put) }
+                publishedTools = publishedTools + added
             }
             return publishedTools
         }
@@ -262,7 +308,17 @@ internal object AgentModelClient {
             roleplayContext = roleplayContext,
             initialSupplementIndex = initialSupplementIndex,
             toolsForRound = ::toolsForRound,
+            armorEnabled = Prefs.isEnabled(Prefs.Keys.AGENT_ARMOR_ENABLED) &&
+                Prefs.isEnabled(Prefs.Keys.AGENT_ARMOR_RETRY_ENABLED),
+            armorRetryMax = Prefs.armorRetryMax(),
+            failoverCandidates = if (rewriteReply || compactOnly) emptyList() else failoverCandidates,
+            failoverStatusCodes = if (rewriteReply || compactOnly) emptySet() else failoverStatusCodes,
+            onRoundUsage = onRoundUsage,
+            maxRounds = maxRounds,
+            repeatToolBreakerEnabled = repeatToolBreakerEnabled,
+            subagentsDigestProvider = subagentsDigestProvider,
         )
+        onForkHistoryProviderReady?.invoke(loop::completedHistoryForFork)
         val result = try {
             if (compactOnly) loop.compactOnly() else loop.run()
         } catch (throwable: Throwable) {
@@ -286,13 +342,11 @@ internal object AgentModelClient {
                 0,
                 result.sensitiveToolCallIds,
             ),
+            stopReason = result.stopReason,
+            sources = result.sources,
+            hasSensitiveReads = result.sensitiveToolCallIds.isNotEmpty(),
         )
     }
-
-    private fun toolName(tool: JSONObject): String? = tool.optJSONObject("function")?.optString("name")
-
-    private fun toolNames(tools: JSONArray): Set<String> =
-        (0 until tools.length()).mapNotNullTo(mutableSetOf()) { toolName(tools.getJSONObject(it)) }
 
     private fun ModelConfig.validate() {
         require(baseUrl.isNotBlank()) {
@@ -350,7 +404,7 @@ internal object AgentModelClient {
         text: String,
         images: List<ModelImage>,
     ): ConversationMessage =
-        AgentConversationCodec.durableMessage(AgentConversationCodec.userMessage(text, images))
+        AgentConversationCodec.durableMessage(AgentMessage.user(text, images))
 
     internal fun summarizeOpenUriArguments(argumentsJson: String): String =
         traceFormatter.summarizeOpenUriArguments(argumentsJson)
@@ -372,6 +426,10 @@ internal object AgentModelClient {
         val model: String,
         val modelDisplayName: String = "",
         val contextWindow: Int? = null,
+        val maxOutputTokens: Int? = null,
+        val supportsImageInput: Boolean = true,
+        val supportsTemperature: Boolean? = null,
+        val reasoningReplayField: String? = null,
         val systemPrompt: String,
         val anthropicVersion: String = AnthropicProviderSetting.DEFAULT_ANTHROPIC_VERSION,
         val openAiEndpointMode: String = OpenAiEndpointMode.CHAT_COMPLETIONS,
@@ -411,6 +469,9 @@ internal object AgentModelClient {
         /** 未知窗口不阻断对话：只关闭依赖窗口的自动压缩，手动压缩与服务商溢出错误照常可用。 */
         val knownContextWindow: Int?
             get() = contextWindow?.takeIf { it > 0 }
+
+        val knownMaxOutputTokens: Int?
+            get() = maxOutputTokens?.takeIf { it > 0 }
     }
 
     @Serializable
@@ -426,6 +487,8 @@ internal object AgentModelClient {
         val summaryThroughUserTurn: Int = 0,
         val messageId: String = "",
         val compactionArchiveId: String = "",
+        /** 运行期注入的补充消息（用户插话、破甲重试）；不进入用户可见的会话记录。 */
+        val steering: Boolean = false,
     )
 
     fun interface ToolExecutor {
@@ -462,12 +525,39 @@ internal object AgentModelClient {
         val preserveOriginal: Boolean = false,
     )
 
+    /**
+     * 视频附件引用：只在模型 `inputModalities` 含 "video" 时使用，走服务商原生视频输入。
+     * 模型不支持视频时不会构造它，而是由 [io.github.mangi.eta.agent.tool.VideoFrameSampler]
+     * 抽帧成 [ModelImage] 注入。
+     *
+     * [reference] 在进入模型协议前必须是 data URL 或 http(s) URL，语义与 [ModelImage] 一致。
+     */
+    data class VideoAttachment(
+        val reference: String,
+        val mimeType: String,
+        val bytes: Int,
+        val durationMillis: Long = 0L,
+        val width: Int? = null,
+        val height: Int? = null,
+        val source: String = "user_attach",
+    ) {
+        fun isProviderReference(): Boolean =
+            reference.startsWith("https://", ignoreCase = true) ||
+                reference.startsWith("http://", ignoreCase = true) ||
+                // Vertex AI 的视频走 Cloud Storage 对象地址，协议是 gs://。
+                reference.startsWith("gs://", ignoreCase = true) ||
+                reference.startsWith("data:video/", ignoreCase = true)
+    }
+
     sealed interface ModelResponse {
         data class Text(
             val content: String,
             val reasoningContent: String = "",
             val transcript: List<ConversationMessage> = emptyList(),
             val contextSnapshot: AgentContextSnapshot? = null,
+            val stopReason: String = SubagentActivitySnapshot.STOP_COMPLETED,
+            val sources: List<CitationSource> = emptyList(),
+            val hasSensitiveReads: Boolean = false,
         ) : ModelResponse
     }
 

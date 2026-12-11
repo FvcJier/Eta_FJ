@@ -44,6 +44,8 @@ internal class ConversationSummaryProjector(
         pinnedIds: Set<String>,
         searchQuery: String,
         persistedSearchMatches: Map<String, List<MessageSearchHit>>,
+        projectIds: Map<String, String> = emptyMap(),
+        projectNames: Map<String, String> = emptyMap(),
     ): List<ConversationSummaryUi> {
         val summaries = conversationsById.entries
             .sortedWith(
@@ -98,6 +100,8 @@ internal class ConversationSummaryProjector(
                     isPinned = id in pinnedIds,
                     characterName = state.roleplay?.characterName ?: state.conversationCharacterName,
                     characterAvatarPath = state.roleplay?.avatarPath ?: state.conversationCharacterAvatarPath,
+                    projectId = projectIds[id],
+                    projectName = projectIds[id]?.let(projectNames::get),
                     isActiveRun = state.isStreaming,
                     runStatus = when (guiStatus(id)) {
                         GuiControlStatus.Waiting -> appContext.getString(R.string.run_waiting_for_gui)
@@ -124,7 +128,7 @@ internal class ConversationSummaryProjector(
             }
             if (hits.isNotEmpty()) hits.map { summary.copy(preview = it.excerpt, hitMessageId = it.messageId) }
             else listOfNotNull(summary.takeIf {
-                it.title.contains(query, true) || it.characterName?.contains(query, true) == true || it.preview.contains(query, true)
+                it.title.contains(query, true) || it.characterName?.contains(query, true) == true || it.projectName?.contains(query, true) == true || it.preview.contains(query, true)
             })
         }
     }

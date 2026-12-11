@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v4.1 备份与导出：口令、选择性导出、HTML 导出。键名与各语言版本一致。 -->
+    <string name="backup_err_passphrase_required">该备份已加密，请输入口令</string>
+    <string name="backup_err_wrong_passphrase">口令错误，无法解密该备份</string>
+    <string name="backup_err_corrupted">备份文件已损坏，无法解密</string>
+    <string name="backup_err_unsupported_crypto_version">不支持的加密备份版本：%1$d</string>
+    <string name="backup_err_unknown_scope">备份包含未知的导出范围：%1$s</string>
+    <string name="backup_err_invalid_folder_id">备份中的文件夹 ID 无效</string>
+    <string name="backup_err_invalid_tag_id">备份中的标签 ID 无效</string>
+    <string name="backup_err_invalid_tag_link">备份中的标签关联缺少所属会话或标签</string>
+    <string name="backup_err_invalid_memory_fact">备份中的记忆事实存在无效记录</string>
+    <string name="backup_err_invalid_usage_entry">备份中的花费记录存在无效记录</string>
+
+    <string name="v41_backup_passphrase_title">加密</string>
+    <string name="v41_backup_passphrase_summary">设置口令后整份备份都会被加密。不设口令时仍是明文 JSON，文件里照样带着 API Key。</string>
+    <string name="v41_backup_passphrase_hint">口令（留空则不加密）</string>
+    <string name="v41_backup_passphrase_confirm_hint">确认口令</string>
+    <string name="v41_backup_passphrase_mismatch">两次输入的口令不一致</string>
+    <string name="v41_backup_passphrase_required">导入该备份需要输入口令</string>
+    <string name="v41_backup_passphrase_wrong">口令错误，请核对后重试。</string>
+    <string name="v41_backup_passphrase_too_short">口令至少 8 位</string>
+
+    <string name="v41_backup_scope_title">导出范围</string>
+    <string name="v41_backup_scope_summary">只写入勾选的部分。导入时未勾选的部分保持设备现状不变。</string>
+    <string name="v41_backup_scope_all">全部</string>
+    <string name="v41_backup_scope_conversations">会话与文件夹</string>
+    <string name="v41_backup_scope_providers">服务商与模型</string>
+    <string name="v41_backup_scope_characters">角色与人设</string>
+    <string name="v41_backup_scope_skills">技能</string>
+    <string name="v41_backup_scope_mcp">MCP 服务器</string>
+    <string name="v41_backup_scope_scheduled">定时任务</string>
+    <string name="v41_backup_scope_memory">MEMORY.md 与记忆事实</string>
+    <string name="v41_backup_scope_usage">花费台账与单价</string>
+    <string name="v41_backup_scope_empty">至少勾选一项</string>
+
+    <string name="v41_backup_encrypted_badge">该备份已加密</string>
+    <string name="v41_backup_encrypted_summary">请输入导出时设置的口令。</string>
+    <string name="v41_backup_import_scope_summary">只替换备份里带有的部分，操作不可撤销。</string>
+
+    <string name="v41_backup_html_title">导出当前会话为 HTML</string>
+    <string name="v41_backup_html_summary">自包含页面，样式内联，图片内嵌</string>
+    <string name="v41_backup_html_failed">HTML 导出失败</string>
+    <string name="v41_backup_html_exported">已导出为 HTML</string>
+    <string name="v41_backup_html_no_conversation">请先打开一个会话</string>
+    <string name="v41_backup_html_exported_at">导出于 %1$s</string>
+    <string name="v41_backup_html_references">用户提到的文件</string>
+    <string name="v41_backup_html_sources">来源</string>
+</resources>

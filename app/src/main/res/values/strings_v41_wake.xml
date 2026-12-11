@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v4.1 语音唤醒词常驻监听。 -->
+    <string name="v41_wake_group_listen">Listening</string>
+    <string name="v41_wake_group_phrase">Wake phrase</string>
+    <string name="v41_wake_enabled_title">Always listen for the wake phrase</string>
+    <string name="v41_wake_enabled_summary">Keeps the microphone open to catch the wake phrase; expect extra battery use</string>
+    <string name="v41_wake_status_title">Status</string>
+    <string name="v41_wake_status_listening">Listening</string>
+    <string name="v41_wake_status_recognizing">Recognizing speech</string>
+    <string name="v41_wake_status_waiting">Waiting to resume</string>
+    <string name="v41_wake_status_stopped">Stopped</string>
+    <string name="v41_wake_status_disabled">Off</string>
+    <string name="v41_wake_status_no_permission">Microphone permission is missing</string>
+    <string name="v41_wake_status_asr_missing">Speech recognition is not configured</string>
+    <string name="v41_wake_status_asr_missing_summary">Fill in the speech recognition credentials first</string>
+    <string name="v41_wake_status_foreground_denied">The system refused microphone foreground access</string>
+    <string name="v41_wake_status_mic_busy">The microphone is in use by another app; retrying</string>
+    <string name="v41_wake_status_error">Listening failed; retrying</string>
+    <string name="v41_wake_grant_permission">Grant microphone permission</string>
+    <string name="v41_wake_open_app_settings">Open app settings</string>
+    <string name="v41_wake_phrase_label">Wake phrase</string>
+    <string name="v41_wake_aliases_label">Aliases (one per line)</string>
+    <string name="v41_wake_matched_title">Phrases that will trigger</string>
+    <string name="v41_wake_phrase_too_short">The phrase is too short to be recognized reliably</string>
+    <string name="v41_wake_save">Save</string>
+    <string name="v41_wake_saved">Saved</string>
+    <string name="v41_wake_battery_hint">Listening lowers the read rate while nothing is being said and pauses while the assistant overlay records. Turning the switch off releases the microphone immediately.</string>
+    <string name="v41_wake_notification_channel">Wake word</string>
+    <string name="v41_wake_notification_title">Eta is listening for the wake phrase</string>
+    <string name="v41_wake_notification_text">Say the wake phrase to open the assistant</string>
+    <string name="v41_wake_notification_stop">Stop</string>
+    <string name="v41_wake_error_permission">Allow Eta to use the microphone, then enable the wake phrase</string>
+    <string name="v41_wake_error_format">This device does not support the recording format</string>
+    <string name="v41_wake_error_mic_busy">The microphone is unavailable; it may be in use by another app</string>
+    <string name="v41_wake_error_capture">Reading from the microphone failed</string>
+    <string name="v41_wake_error_asr_disabled">Turn on Eta voice input in speech settings first</string>
+    <string name="v41_wake_error_foreground">The system refused microphone foreground access</string>
+    <string name="v41_wake_error_recognize">Wake phrase recognition failed; retrying shortly</string>
+</resources>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v4.1 集成层：路由标题与设置入口。各域自己的文案在各自的 strings_v41_*.xml。 -->
+    <string name="v41_model_failover_title">Model failover</string>
+    <string name="v41_model_failover_summary">Backup models, prompt cache key and layered compaction</string>
+    <string name="v41_usage_title">Usage and budget</string>
+    <string name="v41_usage_summary">Cost ledger, model prices and spending limits</string>
+    <string name="v41_memory_facts_title">Memory facts</string>
+    <string name="v41_memory_facts_summary">Extracted facts, confirmation and search</string>
+    <string name="v41_organize_title">Folders and tags</string>
+    <string name="v41_organize_summary">Group, archive and batch-manage conversations</string>
+    <string name="v41_security_title">Security</string>
+    <string name="v41_security_summary">App lock and outbound domain confirmation</string>
+    <string name="v41_attachment_title">Attachments</string>
+    <string name="v41_attachment_summary">Video attachments and document parsing</string>
+    <string name="v41_wake_word_title">Wake word</string>
+    <string name="v41_wake_word_summary">Always-on wake word listening</string>
+    <string name="v41_section_reliability">Reliability and cost</string>
+    <string name="v41_section_organize">Conversations and memory</string>
+    <string name="v41_section_security">Security and entry points</string>
+</resources>

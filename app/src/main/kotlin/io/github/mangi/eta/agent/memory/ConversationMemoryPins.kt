@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.memory
 
+import io.github.mangi.eta.data.db.MemoryFactEntity
 import io.github.mangi.eta.data.repository.AgentMemorySnapshot
 
 /**
@@ -18,6 +19,8 @@ internal object ConversationMemoryPins {
         val context: AgentMemoryContext,
         val contextWindow: Int?,
         var knownRevision: String,
+        /** 固定事实注入时的事实版本指纹；指纹不变就沿用旧块，不重新排序与渲染。 */
+        val factsFingerprint: String,
     )
 
     private const val MAX_PINS = 32
@@ -27,16 +30,72 @@ internal object ConversationMemoryPins {
     }
 
     @Synchronized
-    fun contextFor(conversationId: String?, snapshot: AgentMemorySnapshot, contextWindow: Int?): AgentMemoryContext {
+    fun contextFor(conversationId: String?, snapshot: AgentMemorySnapshot, contextWindow: Int?): AgentMemoryContext =
+        contextFor(conversationId, snapshot, contextWindow, emptyList())
+
+    /**
+     * 取会话固定的记忆上下文。
+     *
+     * 结构化事实与 MEMORY.md 一样参与「会话内逐字节不变」的约束：命中已有 pin 且
+     * MEMORY.md revision、上下文窗口、事实指纹都没变时直接复用旧上下文，
+     * 因此事实注入在一次 run 内只算一次，不在每轮 AgentLoop 迭代里重算。
+     */
+    @Synchronized
+    fun contextFor(
+        conversationId: String?,
+        snapshot: AgentMemorySnapshot,
+        contextWindow: Int?,
+        facts: List<MemoryFactEntity>,
+        maxFacts: Int = AgentMemoryContextBuilder.DEFAULT_MAX_FACTS,
+        now: Long = System.currentTimeMillis(),
+    ): AgentMemoryContext {
+        val fingerprint = factsFingerprint(facts, maxFacts)
         if (conversationId != null) {
             val pin = pins[conversationId]
-            if (pin != null && pin.knownRevision == snapshot.revision && pin.contextWindow == contextWindow) {
+            if (pin != null &&
+                pin.knownRevision == snapshot.revision &&
+                pin.contextWindow == contextWindow &&
+                pin.factsFingerprint == fingerprint
+            ) {
                 return pin.context
             }
         }
-        val context = AgentMemoryContextBuilder.build(snapshot, contextWindow)
-        if (conversationId != null) pins[conversationId] = Pin(context, contextWindow, snapshot.revision)
+        val context = AgentMemoryContextBuilder.build(snapshot, contextWindow, facts, maxFacts, now)
+        if (conversationId != null) {
+            pins[conversationId] = Pin(context, contextWindow, snapshot.revision, fingerprint)
+        }
         return context
+    }
+
+    /**
+     * 事实集合的版本指纹。
+     *
+     * 只包含会改变注入块的字段：id、类别、置信度、是否确认、过期时间与内容本身。
+     * lastUsedAt 与 updatedAt 不参与——检索命中会改 lastUsedAt，但它不该让系统提示抖动。
+     */
+    private fun factsFingerprint(facts: List<MemoryFactEntity>, maxFacts: Int): String {
+        if (facts.isEmpty() || maxFacts <= 0) return ""
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        facts.forEach { fact ->
+            digest.update(fact.id.toByteArray(Charsets.UTF_8))
+            digest.update(fact.category.toByteArray(Charsets.UTF_8))
+            digest.update(fact.content.toByteArray(Charsets.UTF_8))
+            digest.update(fact.confidence.toString().toByteArray(Charsets.UTF_8))
+            digest.update(if (fact.isConfirmed) "1".toByteArray() else "0".toByteArray())
+            digest.update(fact.expiresAt.toString().toByteArray(Charsets.UTF_8))
+        }
+        digest.update(maxFacts.toString().toByteArray(Charsets.UTF_8))
+        return digest.digest().joinToString("") { byte -> (byte.toInt() and 0xff).toString(16).padStart(2, '0') }
+    }
+
+    /** 结构化事实被外部改动（设置页编辑、确认、删除）后调用：下一轮必须重新注入。 */
+    @Synchronized
+    fun forgetFacts(conversationId: String? = null) {
+        if (conversationId == null) {
+            pins.clear()
+        } else {
+            pins.remove(conversationId)
+        }
     }
 
     /** 本会话的 memory_write 成功后调用：这次变化已在历史中，不算外部改动。 */

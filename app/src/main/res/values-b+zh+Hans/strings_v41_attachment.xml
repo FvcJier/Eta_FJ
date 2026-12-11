@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v4.1 附件域：视频附件与 PDF/Office 预解析。 -->
+    <string name="attachment_group_input">附件输入</string>
+    <string name="attachment_group_limits">当前硬上限</string>
+    <string name="attachment_video">视频</string>
+    <string name="attachment_video_enabled">视频附件</string>
+    <string name="attachment_video_enabled_summary">模型不支持视频输入时，本地抽 4 到 8 帧作为图片发送</string>
+    <string name="attachment_parser_enabled">文档预解析</string>
+    <string name="attachment_parser_enabled_summary">发送前抽取 PDF、Word、Excel、PowerPoint 附件的正文</string>
+    <string name="attachment_limits_summary">视频最大 %1$d MB，抽 %2$d 到 %3$d 帧，单帧长边 %4$d px。\n文档最大 %5$d MB，摘要最多 %6$d 字符，解析超时 %7$d 秒。\n原文件路径始终保留，模型可自行读取全文。</string>
+    <string name="attachment_limits_native_summary">仅当模型支持视频输入时走原生上传，且不超过 %1$d MB；更大的视频自动退回抽帧。</string>
+    <string name="attachment_video_disabled">视频附件已在设置中关闭</string>
+    <string name="attachment_video_not_a_video">所选文件不是受支持的视频</string>
+    <string name="attachment_video_too_large">视频过大，无法抽帧</string>
+    <string name="attachment_video_no_frames">无法从该视频读取任何帧</string>
+    <string name="provider_err_anthropic_video_unsupported">Anthropic Messages 接口不支持视频输入，当前模型无法接收视频附件。请改用支持视频输入的模型，或让 Eta 先按时间抽帧后作为图片发送。</string>
+    <string name="provider_err_gemini_video_url_missing">Gemini 视频输入缺少引用。</string>
+    <string name="provider_err_gemini_video_source">Gemini 视频输入必须为 Base64 视频或可访问的视频地址。</string>
+    <string name="provider_err_gemini_video_url_invalid">Gemini 视频输入地址无效。</string>
+</resources>
