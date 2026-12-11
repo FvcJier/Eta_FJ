@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v4.1 集成层：路由标题与设置入口。各域自己的文案在各自的 strings_v41_*.xml。 -->
+    <string name="v41_model_failover_title">模型故障转移</string>
+    <string name="v41_model_failover_summary">备用模型、提示缓存键与分层压缩</string>
+    <string name="v41_usage_title">用量与预算</string>
+    <string name="v41_usage_summary">花费台账、模型单价与预算上限</string>
+    <string name="v41_memory_facts_title">记忆事实</string>
+    <string name="v41_memory_facts_summary">自动提取、确认入库与检索</string>
+    <string name="v41_organize_title">文件夹与标签</string>
+    <string name="v41_organize_summary">分组、归档与批量管理会话</string>
+    <string name="v41_security_title">安全</string>
+    <string name="v41_security_summary">应用锁与外发域名确认</string>
+    <string name="v41_attachment_title">附件</string>
+    <string name="v41_attachment_summary">视频附件与文档预解析</string>
+    <string name="v41_wake_word_title">唤醒词</string>
+    <string name="v41_wake_word_summary">常驻监听唤醒词</string>
+    <string name="v41_section_reliability">可靠性与花费</string>
+    <string name="v41_section_organize">会话与记忆</string>
+    <string name="v41_section_security">安全与入口</string>
+</resources>

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v4.1 語音喚醒詞常駐監聽。 -->
+    <string name="v41_wake_group_listen">監聽</string>
+    <string name="v41_wake_group_phrase">喚醒詞</string>
+    <string name="v41_wake_enabled_title">常駐監聽喚醒詞</string>
+    <string name="v41_wake_enabled_summary">保持麥克風開啟以捕捉喚醒詞，會增加耗電</string>
+    <string name="v41_wake_status_title">狀態</string>
+    <string name="v41_wake_status_listening">監聽中</string>
+    <string name="v41_wake_status_recognizing">正在辨識語音</string>
+    <string name="v41_wake_status_waiting">等待恢復監聽</string>
+    <string name="v41_wake_status_stopped">已停止</string>
+    <string name="v41_wake_status_disabled">已關閉</string>
+    <string name="v41_wake_status_no_permission">未授予麥克風權限</string>
+    <string name="v41_wake_status_asr_missing">語音辨識未設定</string>
+    <string name="v41_wake_status_asr_missing_summary">請先填寫語音辨識憑證</string>
+    <string name="v41_wake_status_foreground_denied">系統拒絕了麥克風前景存取</string>
+    <string name="v41_wake_status_mic_busy">麥克風被其他應用佔用，正在重試</string>
+    <string name="v41_wake_status_error">監聽失敗，正在重試</string>
+    <string name="v41_wake_grant_permission">授予麥克風權限</string>
+    <string name="v41_wake_open_app_settings">開啟應用設定</string>
+    <string name="v41_wake_phrase_label">喚醒詞</string>
+    <string name="v41_wake_aliases_label">別名（每行一個）</string>
+    <string name="v41_wake_matched_title">可觸發的詞</string>
+    <string name="v41_wake_phrase_too_short">喚醒詞太短，無法穩定辨識</string>
+    <string name="v41_wake_save">儲存</string>
+    <string name="v41_wake_saved">已儲存</string>
+    <string name="v41_wake_battery_hint">無人說話時會降低讀取頻率，助手浮窗錄音期間暫停監聽。關閉開關會立即釋放麥克風。</string>
+    <string name="v41_wake_notification_channel">喚醒詞</string>
+    <string name="v41_wake_notification_title">Eta 正在監聽喚醒詞</string>
+    <string name="v41_wake_notification_text">說出喚醒詞即可開啟助手</string>
+    <string name="v41_wake_notification_stop">停止</string>
+    <string name="v41_wake_error_permission">請允許 Eta 使用麥克風後再開啟喚醒詞</string>
+    <string name="v41_wake_error_format">裝置不支援語音錄音格式</string>
+    <string name="v41_wake_error_mic_busy">麥克風不可用，可能正被其他應用佔用</string>
+    <string name="v41_wake_error_capture">麥克風讀取失敗</string>
+    <string name="v41_wake_error_asr_disabled">請先在語音設定中開啟 Eta 的語音輸入</string>
+    <string name="v41_wake_error_foreground">系統拒絕了麥克風前景存取</string>
+    <string name="v41_wake_error_recognize">喚醒詞辨識失敗，稍後自動重試</string>
+</resources>

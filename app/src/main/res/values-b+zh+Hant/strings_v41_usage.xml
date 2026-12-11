@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v4.1 花費台帳與預算。鍵名在 en / zh-Hans / zh-Hant 三份檔案中保持一致。 -->
+    <string name="usage_group_summary">花費</string>
+    <string name="usage_today_title">今日</string>
+    <string name="usage_month_title">本月</string>
+    <string name="usage_cost_label">估算花費</string>
+    <string name="usage_tokens_label">Token</string>
+    <string name="usage_requests_label">請求數</string>
+    <string name="usage_unknown_price">單價未知</string>
+    <string name="usage_empty_title">尚無花費記錄</string>
+    <string name="usage_empty_summary">模型首次回覆後，這裡會出現花費。</string>
+    <string name="usage_note_estimate">金額為依模型單價表折算的估算值。取不到單價的記錄標為未知，金額記為 0。</string>
+
+    <string name="usage_group_budget">預算</string>
+    <string name="usage_budget_limit_title">上限</string>
+    <string name="usage_budget_limit_summary">0 表示不限制</string>
+    <string name="usage_budget_limit_hint">金額（美元），例如 5 或 2.50</string>
+    <string name="usage_budget_period_title">週期</string>
+    <string name="usage_budget_period_daily">今日</string>
+    <string name="usage_budget_period_monthly">本月</string>
+    <string name="usage_budget_action_title">達到上限時</string>
+    <string name="usage_budget_action_warn">提示</string>
+    <string name="usage_budget_action_warn_summary">給出提示並繼續請求</string>
+    <string name="usage_budget_action_block">攔截</string>
+    <string name="usage_budget_action_block_summary">拒絕新的模型請求</string>
+    <string name="usage_budget_progress">%1$s / %2$s</string>
+    <string name="usage_budget_reached">%1$s花費 %2$s 已達到預算上限 %3$s</string>
+    <string name="usage_budget_save">儲存上限</string>
+    <string name="usage_budget_saved">預算上限已儲存</string>
+    <string name="usage_budget_invalid">請輸入有效金額</string>
+
+    <string name="usage_group_models">依模型</string>
+    <string name="usage_model_row_title">%1$s / %2$s</string>
+    <string name="usage_model_row_summary">%1$s 次請求 · 輸入 %2$s · 快取 %3$s · 輸出 %4$s</string>
+    <string name="usage_summary_row_summary">%1$s token · %2$s 次請求</string>
+
+    <string name="usage_group_prices">模型單價</string>
+    <string name="usage_prices_summary">單價以每百萬 token 計。手動填寫的值優先於目錄價。</string>
+    <string name="usage_price_source_catalog">目錄</string>
+    <string name="usage_price_source_manual">手動</string>
+    <string name="usage_price_source_unknown">未知</string>
+    <string name="usage_price_edit_title">%1$s / %2$s</string>
+    <string name="usage_price_input_label">輸入，每百萬 token</string>
+    <string name="usage_price_output_label">輸出，每百萬 token</string>
+    <string name="usage_price_cached_label">快取輸入，每百萬 token</string>
+    <string name="usage_price_cache_write_label">快取寫入，每百萬 token</string>
+    <string name="usage_price_manual_only">目錄中沒有這個模型的單價。請手動填寫，否則它的花費一直是未知。</string>
+    <string name="usage_price_save">儲存單價</string>
+    <string name="usage_price_saved">單價已儲存</string>
+    <string name="usage_price_invalid">請輸入非負金額</string>
+    <string name="usage_price_clear">清除手動單價</string>
+    <string name="usage_price_row_summary">輸入 %1$s · 輸出 %2$s · 快取 %3$s</string>
+
+    <string name="usage_action_refresh">重新整理</string>
+    <string name="usage_action_clear">清空台帳</string>
+    <string name="usage_clear_title">清空花費台帳？</string>
+    <string name="usage_clear_summary">所有花費記錄與手動單價都會被刪除，且無法復原。</string>
+    <string name="usage_action_confirm">清空</string>
+    <string name="usage_cleared">台帳已清空</string>
+</resources>

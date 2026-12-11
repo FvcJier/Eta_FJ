@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_notification"
+        android:shortcutId="new_conversation"
+        android:shortcutLongLabel="@string/v41_security_shortcut_new_long"
+        android:shortcutShortLabel="@string/v41_security_shortcut_new_short">
+        <intent
+            android:action="io.github.mangi.eta.action.NEW_CONVERSATION"
+            android:targetClass="io.github.mangi.eta.ui.widgets.EtaShortcutActivity"
+            android:targetPackage="io.github.fvcjier.etafj" />
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_notification"
+        android:shortcutId="continue_last"
+        android:shortcutLongLabel="@string/v41_security_shortcut_continue_long"
+        android:shortcutShortLabel="@string/v41_security_shortcut_continue_short">
+        <intent
+            android:action="io.github.mangi.eta.action.CONTINUE_LAST"
+            android:targetClass="io.github.mangi.eta.ui.widgets.EtaShortcutActivity"
+            android:targetPackage="io.github.fvcjier.etafj" />
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_notification"
+        android:shortcutId="voice_note"
+        android:shortcutLongLabel="@string/v41_security_shortcut_voice_long"
+        android:shortcutShortLabel="@string/v41_security_shortcut_voice_short">
+        <intent
+            android:action="io.github.mangi.eta.action.VOICE_NOTE"
+            android:targetClass="io.github.mangi.eta.ui.widgets.EtaShortcutActivity"
+            android:targetPackage="io.github.fvcjier.etafj" />
+    </shortcut>
+</shortcuts>

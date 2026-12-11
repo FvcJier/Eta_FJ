@@ -24,8 +24,12 @@ internal class AgentContextSession(
     private val mainSessionId: String = operationId,
     private val messageProjector: ((JSONArray) -> JSONArray)? = null,
     private val enableCacheReuse: Boolean = false,
+    /** 故障转移后按当前连接发起摘要请求；缺省时沿用构造时的 provider。 */
+    private val providerRef: (() -> AgentProviderClient)? = null,
+    /** 故障转移后摘要请求必须用新模型配置；缺省时沿用构造时的 config。 */
+    private val configRef: (() -> AgentModelClient.ModelConfig)? = null,
 ) {
-    private val contextWindow = config.knownContextWindow
+    private var contextWindow = config.knownContextWindow
     private var inputTokens: Int? = null
     private var compacted = false
     private var consumedSupplementCount = 0
@@ -68,14 +72,18 @@ internal class AgentContextSession(
 
     fun compact(force: Boolean = false, final: Boolean = false) {
         val before = inputTokens
+        // 故障转移后窗口与开关跟随当前模型，不能继续用旧模型的阈值判断是否压缩。
+        val activeConfig = configRef?.invoke() ?: config
+        val window = activeConfig.knownContextWindow
+        contextWindow = window
         if (SignedToolContext.hasPendingResponse(messages)) {
             if (force) {
                 throw SignedToolContext.compactionFailure(messages)
             }
             return
         }
-        if (!force && (!config.autoCompactionEnabled || contextWindow == null || before == null ||
-                before < contextWindow * TRIGGER_RATIO)
+        if (!force && (!activeConfig.autoCompactionEnabled || window == null || before == null ||
+                before < window * TRIGGER_RATIO)
         ) {
             try {
                 publishSnapshot()
@@ -92,8 +100,8 @@ internal class AgentContextSession(
         onEvent(AgentEvent.ContextCompaction(operation, AgentEvent.ContextCompaction.PHASE_STARTED, before))
         try {
             val outcome = AgentContextCompactor(
-                config = config,
-                provider = provider,
+                config = activeConfig,
+                provider = providerRef?.invoke() ?: provider,
                 controller = runController,
                 roleplay = roleplay,
                 mainTools = mainToolsProvider(),

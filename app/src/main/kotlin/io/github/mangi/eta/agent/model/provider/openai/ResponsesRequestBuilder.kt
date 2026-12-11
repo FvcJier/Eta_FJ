@@ -2,6 +2,7 @@ package io.github.mangi.eta.agent.model.provider.openai
 
 import org.json.JSONArray
 import org.json.JSONObject
+import io.github.mangi.eta.agent.model.failover.PromptCacheKey
 import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.model.provider.MODEL_SPEED_TEST_OUTPUT_LIMIT
 import io.github.mangi.eta.agent.model.provider.ProviderReasoning
@@ -14,6 +15,7 @@ internal object ResponsesRequestBuilder {
         messages: JSONArray,
         tools: JSONArray,
         purpose: ProviderRequestPurpose = ProviderRequestPurpose.CHAT,
+        sessionId: String = "",
     ): JSONObject {
         val input = buildInput(messages)
         val responseTools = buildTools(tools, config.usesHostedWebSearch)
@@ -45,6 +47,7 @@ internal object ResponsesRequestBuilder {
         if (purpose == ProviderRequestPurpose.MODEL_SPEED_TEST) {
             request.put("max_output_tokens", MODEL_SPEED_TEST_OUTPUT_LIMIT)
         }
+        PromptCacheKey.apply(request, config, purpose, sessionId)
         SubscriptionResponsesRequest.configure(request, config)
         return request
     }
@@ -116,8 +119,35 @@ internal object ResponsesRequestBuilder {
                             content.put(JSONObject().put("type", "input_image").put("image_url", url))
                         }
                     }
+                    // Responses 协议的视频输入：data URL 走 input_file/file_data，远程地址走 video_url。
+                    "video_url", "input_video" -> content.put(
+                        videoPart(
+                            url = part.optJSONObject("video_url")?.optString("url")
+                                ?: part.optString("video_url"),
+                            mimeType = part.optString("mime_type"),
+                        ),
+                    )
                 }
             }
+        }
+    }
+
+    private fun videoPart(url: String, mimeType: String): JSONObject {
+        require(url.isNotBlank()) { "视频输入缺少引用" }
+        return if (url.startsWith("data:video/", ignoreCase = true)) {
+            val comma = url.indexOf(',')
+            require(comma > 0 && url.substring(0, comma).endsWith(";base64", ignoreCase = true)) {
+                "Responses 视频输入必须为 Base64 视频或 HTTP 地址。"
+            }
+            JSONObject()
+                .put("type", "input_file")
+                .put("filename", "video.${mimeType.substringAfterLast('/').ifBlank { "mp4" }}")
+                .put(
+                    "file_data",
+                    "${url.substring(5, comma).substringBefore(';')};base64,${url.substring(comma + 1)}",
+                )
+        } else {
+            JSONObject().put("type", "input_video").put("video_url", url)
         }
     }
 

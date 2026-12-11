@@ -1,8 +1,15 @@
 package io.github.mangi.eta.agent.model
 
+import io.github.mangi.eta.agent.tool.AttachmentDigestStore
+
 enum class AgentFileReferenceKind {
     File,
     Directory,
+    /**
+     * 视频附件。视频不进模型上下文当文本：附件链按时间抽帧并作为图片注入，
+     * 这里只保留路径供模型定位，因此不要求终端工具可用。
+     */
+    Video,
 }
 
 data class AgentFileReference(
@@ -16,11 +23,27 @@ internal data class AgentFileReferencePrompt(
     val references: List<AgentFileReference>,
 )
 
+/**
+ * 视频文件扩展名；网关、提示编解码与附件链共用同一份判定。
+ * 不含 `ts`：TypeScript 源码同样是 .ts，按扩展名判定视频会误伤用户代码附件。
+ */
+internal val VIDEO_FILE_EXTENSIONS = setOf(
+    "mp4", "mkv", "webm", "mov", "avi", "flv", "wmv", "m4v", "3gp", "mpg", "mpeg", "m2ts",
+)
+
+internal fun String.isVideoPath(): Boolean {
+    val name = substringAfterLast('/')
+    return name.substringAfterLast('.', "").lowercase() in VIDEO_FILE_EXTENSIONS
+}
+
 internal object AgentFileReferencePolicy {
     fun canSend(
         references: List<AgentFileReference>,
         terminalToolsEnabled: Boolean,
-    ): Boolean = references.isEmpty() || terminalToolsEnabled
+    ): Boolean = references.isEmpty() ||
+        terminalToolsEnabled ||
+        // 视频附件由抽帧链路处理，不需要模型自己 read_file。
+        references.all { it.kind == AgentFileReferenceKind.Video }
 
     fun titleSource(
         request: String,
@@ -32,6 +55,8 @@ internal object AgentFileReferencePolicy {
 internal object AgentFileReferencePromptCodec {
     private const val FILES_HEADER = "# Files mentioned by the user:"
     private const val REQUEST_HEADER = "## My request:"
+    private const val DIGEST_HEADER = "# Attachment digests:"
+    private const val DIGEST_DELIMITER = "\n\n$DIGEST_HEADER\n"
     private const val ENTRY_PREFIX = "## "
 
     fun format(
@@ -40,6 +65,10 @@ internal object AgentFileReferencePromptCodec {
     ): String {
         val uniqueReferences = references.distinctBy { it.absolutePath }
         if (uniqueReferences.isEmpty()) return request
+
+        // 预解析摘要由 AgentAttachmentController 在附加时异步算好放进内存缓存；
+        // 发送路径只做 O(1) 查表，不做任何 IO，避免解析阻塞输入框。
+        val digest = AttachmentDigestStore.digestFor(uniqueReferences.map { it.absolutePath })
 
         return buildString {
             appendLine(FILES_HEADER)
@@ -56,6 +85,13 @@ internal object AgentFileReferencePromptCodec {
             if (request.isNotEmpty()) {
                 appendLine()
                 append(request)
+            }
+            if (digest.isNotEmpty()) {
+                appendLine()
+                appendLine()
+                appendLine(DIGEST_HEADER)
+                appendLine()
+                append(digest)
             }
         }
     }
@@ -80,9 +116,13 @@ internal object AgentFileReferencePromptCodec {
         }
 
         val requestStart = requestHeaderIndex + requestDelimiter.length
+        // 摘要段永远在请求正文之后；取最后一次出现可避免用户自己打出同样标题时把正文截断。
+        val digestIndex = content.lastIndexOf(DIGEST_DELIMITER)
+            .takeIf { it >= requestStart }
+            ?: content.length
         val request = when {
-            requestStart == content.length -> ""
-            content.getOrNull(requestStart) == '\n' -> content.substring(requestStart + 1)
+            requestStart >= digestIndex -> ""
+            content.getOrNull(requestStart) == '\n' -> content.substring(requestStart + 1, digestIndex)
             else -> return AgentFileReferencePrompt(request = content, references = emptyList())
         }
         return AgentFileReferencePrompt(
@@ -108,10 +148,16 @@ internal object AgentFileReferencePromptCodec {
         ) {
             return null
         }
+        // 视频种类按路径扩展名还原：标签本身不承载种类，文件名往返保持无损。
+        val kind = when {
+            isDirectory -> AgentFileReferenceKind.Directory
+            absolutePath.isVideoPath() -> AgentFileReferenceKind.Video
+            else -> AgentFileReferenceKind.File
+        }
         return AgentFileReference(
             displayName = displayName,
             absolutePath = absolutePath,
-            kind = if (isDirectory) AgentFileReferenceKind.Directory else AgentFileReferenceKind.File,
+            kind = kind,
         )
     }
 

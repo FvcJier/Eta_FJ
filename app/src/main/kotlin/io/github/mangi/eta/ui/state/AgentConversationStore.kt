@@ -60,6 +60,10 @@ internal object AgentConversationStore {
          * 重启后列表被压紧；增量保存按下标截断后缀，这些会话必须先整段重写一次。
          */
         val unalignedConversationIds: Set<String> = emptySet(),
+        /** 已归档的会话 ID；归档会话仍在库中，可搜索与恢复，只是不进主列表。 */
+        val archivedIds: Set<String> = emptySet(),
+        /** 会话到文件夹的归属；null 表示未归类。 */
+        val folderIds: Map<String, String?> = emptyMap(),
     )
 
     private val saveMutex = Mutex()
@@ -119,6 +123,9 @@ internal object AgentConversationStore {
                                     updatedAt = state.updatedAt.takeIf { it != 0L } ?: System.currentTimeMillis(),
                                     modelId = state.modelId,
                                     isPinned = state.isPinned,
+                                    // 归属与归档由组织页单独写入，整表重写时沿用库中现值，避免被 UI 状态覆盖。
+                                    folderId = stored[id]?.folderId,
+                                    isArchived = stored[id]?.isArchived ?: false,
                                 )
                                 phase = "write_metadata"
                                 dao.insertConversations(listOf(row))
@@ -202,6 +209,8 @@ internal object AgentConversationStore {
         val titles = mutableMapOf<String, String>()
         val updatedAt = mutableMapOf<String, Long>()
         val pinnedIds = mutableSetOf<String>()
+        val archivedIds = mutableSetOf<String>()
+        val folderIds = mutableMapOf<String, String?>()
         conversations.forEach { conversation ->
             val effort = ReasoningEffort.fromWireValue(conversation.reasoningEffort) ?: ReasoningEffort.DEFAULT
             val character = if (conversation.hasRoleplay) loadCharacterSummary(dao, conversation.id) else null
@@ -221,6 +230,8 @@ internal object AgentConversationStore {
             titles[conversation.id] = conversation.title.takeUnless { it == LEGACY_UNNAMED_TITLE }.orEmpty()
             updatedAt[conversation.id] = conversation.updatedAt
             if (conversation.isPinned) pinnedIds += conversation.id
+            if (conversation.isArchived) archivedIds += conversation.id
+            folderIds[conversation.id] = conversation.folderId
         }
 
         val selected = dao.state()?.selectedConversationId
@@ -239,6 +250,8 @@ internal object AgentConversationStore {
             updatedAt = updatedAt,
             pinnedIds = pinnedIds,
             unalignedConversationIds = unaligned,
+            archivedIds = archivedIds,
+            folderIds = folderIds,
         )
     }
 
@@ -451,6 +464,8 @@ internal object AgentConversationStore {
                 content = content,
                 imagesJson = images.toJsonArrayString(),
                 isEdited = isEdited,
+                quoteMessageId = quoteMessageId,
+                quoteExcerpt = quoteExcerpt,
             )
 
             is AgentMessageUi -> {
@@ -547,6 +562,8 @@ internal object AgentConversationStore {
                 content = content,
                 images = imagesJson.toStringList(),
                 isEdited = isEdited,
+                quoteMessageId = quoteMessageId,
+                quoteExcerpt = quoteExcerpt,
             )
 
             TYPE_ASSISTANT -> AgentMessageUi(

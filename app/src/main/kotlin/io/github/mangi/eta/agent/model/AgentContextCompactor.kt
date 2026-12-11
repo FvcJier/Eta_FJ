@@ -80,6 +80,21 @@ internal class AgentContextCompactor(
             message.copy(content = text, contentJson = "", reasoningContent = "")
         }
 
+        // 第一层：工具结果按体积优先裁剪。便宜的回收空间先拿，摘要请求只处理剩下的部分。
+        val trimmed = LayeredCompaction.trimToolResults(safe)
+        // 第二层：关键结论钉住，不进摘要输入，摘要后原样回填。
+        // 排除集合必须取自裁剪后的原文：pinned() 会把超长结论再裁一次，拿它当键会漏排除。
+        val pinnedContents = trimmed.filter(LayeredCompaction::isPinned)
+            .mapTo(mutableSetOf()) { it.content }
+        val pinned = LayeredCompaction.pinned(trimmed)
+        val summarizeInput = trimmed.filterNot { it.content in pinnedContents }
+        if (summarizeInput.isEmpty()) {
+            throw failure(
+                "CONTEXT_NOT_COMPACTABLE",
+                AppStrings.get(R.string.compactor_err_no_history, "没有可压缩的历史内容。"),
+            )
+        }
+
         // 沿用当前会话前缀与工具目录发起摘要请求以复用缓存；不投影屏幕上下文与待消费截图。
         val mainPrefixMessages = if (enableCacheReuse) {
             val rawPrefix = JSONArray()
@@ -109,7 +124,8 @@ internal class AgentContextCompactor(
             mainTools = mainTools,
             mainSessionId = mainSessionId,
             hasProtectedUser = protectedUser != null,
-        ).summarizeWithUsage(safe)
+            hasPinnedConclusions = pinned.isNotEmpty(),
+        ).summarizeWithUsage(summarizeInput)
 
         val previousSummaries = foldedSlice.filter { it.optBoolean("_eta_context_summary") }
         val maxExistingArchiveSeq = previousSummaries.maxOfOrNull { item ->
@@ -141,7 +157,7 @@ internal class AgentContextCompactor(
             AgentConversationCodec.toJsonObject(
                 AgentModelClient.ConversationMessage(
                     role = "assistant",
-                    content = "$archiveHeader${summaryResult.summary}",
+                    content = "$archiveHeader${summaryResult.summary}" + pinnedAppendix(pinned),
                     contextSummary = true,
                     compactedUserTurns = covered,
                     summaryThroughUserTurn = covered + if (protectedUser != null) 1 else 0,
@@ -178,6 +194,20 @@ internal class AgentContextCompactor(
 
     companion object {
         private val ARCHIVE_ID_REGEX = Regex("^fold-(\\d+)$")
+
+        /** 钉住的结论按原文回填在摘要之后，不参与摘要改写。 */
+        private fun pinnedAppendix(
+            pinned: List<AgentModelClient.ConversationMessage>,
+        ): String = if (pinned.isEmpty()) {
+            ""
+        } else {
+            buildString {
+                append("\n\n[钉住的原始结论 · 未参与摘要]\n")
+                pinned.forEach { message ->
+                    append("· ").append(message.content.trim()).append('\n')
+                }
+            }
+        }
 
         fun canSplit(history: List<JSONObject>, end: Int): Boolean {
             if (end <= 0 || end > history.size) return false

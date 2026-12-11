@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  快捷设置磁贴的静态声明。
+  TileService 通过 AndroidManifest 的 QS_TILE intent-filter 注册；本文件只作为磁贴配置的
+  集中入口，EtaQuickTileService 在 onStartListening 时按是否已配置服务商刷新标签与可用状态。
+  磁贴本身不声明固定快捷方式，全部桌面入口来自 shortcuts.xml 与小组件。
+-->
+<eta-quick-tile>
+    <tile
+        id="eta_new_conversation"
+        icon="@drawable/ic_notification"
+        label="Eta"
+        state="inactive" />
+</eta-quick-tile>

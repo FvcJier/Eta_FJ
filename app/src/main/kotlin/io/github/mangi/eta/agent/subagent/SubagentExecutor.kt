@@ -1,6 +1,7 @@
 package io.github.mangi.eta.agent.subagent
 
 import io.github.mangi.eta.R
+import io.github.mangi.eta.agent.armor.ArmorPrompt
 import io.github.mangi.eta.agent.memory.AgentMemoryContext
 import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.model.provider.AgentModelExecutionException
@@ -12,6 +13,8 @@ import io.github.mangi.eta.agent.skill.SkillContext
 import io.github.mangi.eta.agent.terminal.TerminalExecutionContext
 import io.github.mangi.eta.agent.tool.AgentToolCapabilities
 import io.github.mangi.eta.core.AppStrings
+import io.github.mangi.eta.config.Prefs
+import io.github.mangi.eta.data.repository.ArmorRuleRepository
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -172,6 +175,12 @@ internal class SubagentExecutor(
                 memoryContext = memoryContext,
                 additionalTools = profile.filterTools(mcpTools),
                 executionContext = executionContext,
+                // 子智能体的输出会被主智能体当作证据汇总；它先拒答会让整条链断掉。
+                armorContext = if (Prefs.isEnabled(Prefs.Keys.AGENT_ARMOR_ENABLED)) {
+                    ArmorPrompt.build(ArmorRuleRepository.read())
+                } else {
+                    ""
+                },
                 capabilitiesProvider = capabilitiesProvider,
                 sessionId = "$conversationKey-$subagentId",
                 operationId = "${toolCall.id}-$subagentId",

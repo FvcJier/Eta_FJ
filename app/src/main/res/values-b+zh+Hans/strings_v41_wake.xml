@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v4.1 语音唤醒词常驻监听。 -->
+    <string name="v41_wake_group_listen">监听</string>
+    <string name="v41_wake_group_phrase">唤醒词</string>
+    <string name="v41_wake_enabled_title">常驻监听唤醒词</string>
+    <string name="v41_wake_enabled_summary">保持麦克风开启以捕捉唤醒词，会增加耗电</string>
+    <string name="v41_wake_status_title">状态</string>
+    <string name="v41_wake_status_listening">监听中</string>
+    <string name="v41_wake_status_recognizing">正在识别语音</string>
+    <string name="v41_wake_status_waiting">等待恢复监听</string>
+    <string name="v41_wake_status_stopped">已停止</string>
+    <string name="v41_wake_status_disabled">已关闭</string>
+    <string name="v41_wake_status_no_permission">未授予麦克风权限</string>
+    <string name="v41_wake_status_asr_missing">语音识别未配置</string>
+    <string name="v41_wake_status_asr_missing_summary">请先填写语音识别凭据</string>
+    <string name="v41_wake_status_foreground_denied">系统拒绝了麦克风前台访问</string>
+    <string name="v41_wake_status_mic_busy">麦克风被其他应用占用，正在重试</string>
+    <string name="v41_wake_status_error">监听失败，正在重试</string>
+    <string name="v41_wake_grant_permission">授予麦克风权限</string>
+    <string name="v41_wake_open_app_settings">打开应用设置</string>
+    <string name="v41_wake_phrase_label">唤醒词</string>
+    <string name="v41_wake_aliases_label">别名（每行一个）</string>
+    <string name="v41_wake_matched_title">可触发的词</string>
+    <string name="v41_wake_phrase_too_short">唤醒词太短，无法稳定识别</string>
+    <string name="v41_wake_save">保存</string>
+    <string name="v41_wake_saved">已保存</string>
+    <string name="v41_wake_battery_hint">无人说话时会降低读取频率，助手浮窗录音期间暂停监听。关闭开关会立即释放麦克风。</string>
+    <string name="v41_wake_notification_channel">唤醒词</string>
+    <string name="v41_wake_notification_title">Eta 正在监听唤醒词</string>
+    <string name="v41_wake_notification_text">说出唤醒词即可打开助手</string>
+    <string name="v41_wake_notification_stop">停止</string>
+    <string name="v41_wake_error_permission">请允许 Eta 使用麦克风后再开启唤醒词</string>
+    <string name="v41_wake_error_format">设备不支持语音录音格式</string>
+    <string name="v41_wake_error_mic_busy">麦克风不可用，可能正被其他应用占用</string>
+    <string name="v41_wake_error_capture">麦克风读取失败</string>
+    <string name="v41_wake_error_asr_disabled">请先在语音设置中开启 Eta 的语音输入</string>
+    <string name="v41_wake_error_foreground">系统拒绝了麦克风前台访问</string>
+    <string name="v41_wake_error_recognize">唤醒词识别失败，稍后自动重试</string>
+</resources>

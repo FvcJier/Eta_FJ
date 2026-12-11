@@ -91,6 +91,71 @@ internal object EtaBackupValidation {
                 }
             }
             header.roleplay?.let { CharacterBackupTransfer.validate(it, bindingIds) }
+            val scopes = header.resolvedScopes()
+            if (BackupScope.Conversations in scopes) {
+                val folderIds = staged.conversationFolders().mapTo(mutableSetOf()) { it.id }
+                if (folderIds.any(String::isBlank)) {
+                    throw EtaBackupException(
+                        AppStrings.get(
+                            R.string.backup_err_invalid_folder_id,
+                            "备份中的文件夹存在无效 ID",
+                        ),
+                    )
+                }
+                val tagIds = staged.conversationTags().mapTo(mutableSetOf()) { it.id }
+                if (tagIds.any(String::isBlank)) {
+                    throw EtaBackupException(
+                        AppStrings.get(
+                            R.string.backup_err_invalid_tag_id,
+                            "备份中的标签存在无效 ID",
+                        ),
+                    )
+                }
+                staged.conversationTagLinks().forEach { link ->
+                    if (link.conversationId !in conversationIds || link.tagId !in tagIds) {
+                        throw EtaBackupException(
+                            AppStrings.get(
+                                R.string.backup_err_invalid_tag_link,
+                                "备份中的标签关联缺少所属会话或标签",
+                            ),
+                        )
+                    }
+                }
+            }
+            if (BackupScope.Memory in scopes) {
+                staged.memoryFacts().forEach { fact ->
+                    if (fact.id.isBlank() || fact.content.isBlank()) {
+                        throw EtaBackupException(
+                            AppStrings.get(
+                                R.string.backup_err_invalid_memory_fact,
+                                "备份中的记忆事实存在无效记录",
+                            ),
+                        )
+                    }
+                }
+            }
+            if (BackupScope.Usage in scopes) {
+                staged.usageLedger().forEach { entry ->
+                    if (entry.id.isBlank() || entry.providerId.isBlank() || entry.modelId.isBlank()) {
+                        throw EtaBackupException(
+                            AppStrings.get(
+                                R.string.backup_err_invalid_usage_entry,
+                                "备份中的花费记录存在无效记录",
+                            ),
+                        )
+                    }
+                }
+                staged.modelPrices().forEach { price ->
+                    if (price.providerId.isBlank() || price.modelId.isBlank()) {
+                        throw EtaBackupException(
+                            AppStrings.get(
+                                R.string.backup_err_invalid_usage_entry,
+                                "备份中的花费记录存在无效记录",
+                            ),
+                        )
+                    }
+                }
+            }
             return EtaBackupSummary(
                 providerCount = header.providers.size,
                 modelCount = header.providers.sumOf { it.models.size },
@@ -126,6 +191,8 @@ internal object EtaBackupValidation {
                 ),
             )
         }
+        // 未知域在这里就拒绝，不等到事务里替换了部分数据才失败。
+        document.resolvedScopes()
         if (document.catalogRevision < 0) {
             throw EtaBackupException(
                 AppStrings.get(

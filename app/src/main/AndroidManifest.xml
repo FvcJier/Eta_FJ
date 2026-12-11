@@ -222,6 +222,88 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/eta_file_paths" />
         </provider>
+
+        <!-- ── v4.1 桌面入口、应用锁与外发确认（security-entrypoints 域追加） ── -->
+
+        <!-- 应用锁启动钩子：ContentProvider.onCreate 早于任何 Activity，只在主进程挂载。 -->
+        <provider
+            android:name=".security.AppLockStartupProvider"
+            android:authorities="${applicationId}.security.startup"
+            android:exported="false"
+            android:grantUriPermissions="false" />
+
+        <activity
+            android:name=".security.AppLockGateActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:noHistory="true"
+            android:taskAffinity="${applicationId}.security"
+            android:theme="@style/Theme.Eta" />
+
+        <activity
+            android:name=".security.EgressConfirmActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:taskAffinity="${applicationId}.security"
+            android:theme="@style/Theme.Eta" />
+
+        <!-- 桌面长按快捷方式落点：只做转发，不持有会话状态。 -->
+        <activity
+            android:name=".ui.widgets.EtaShortcutActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:taskAffinity="${applicationId}.entrypoints"
+            android:theme="@style/Theme.Eta">
+            <intent-filter>
+                <action android:name="io.github.mangi.eta.action.NEW_CONVERSATION" />
+                <action android:name="io.github.mangi.eta.action.CONTINUE_LAST" />
+                <action android:name="io.github.mangi.eta.action.VOICE_NOTE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- 桌面长按快捷方式：新对话 / 继续上次 / 语音速记。 -->
+        <meta-data
+            android:name="android.app.shortcuts"
+            android:resource="@xml/shortcuts" />
+
+        <receiver
+            android:name=".ui.widgets.EtaRecentWidgetProvider"
+            android:exported="true"
+            android:label="@string/v41_security_entry_widget_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/eta_recent_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".ui.widgets.EtaWidgetActionReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="io.github.mangi.eta.action.WIDGET_OPEN_CONVERSATION" />
+                <action android:name="io.github.mangi.eta.action.WIDGET_REFRESH" />
+            </intent-filter>
+        </receiver>
+
+        <service
+            android:name=".ui.widgets.EtaQuickTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_notification"
+            android:label="@string/v41_security_entry_tile_title"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.ACTIVE_TILE"
+                android:value="false" />
+        </service>
     </application>
 
 </manifest>

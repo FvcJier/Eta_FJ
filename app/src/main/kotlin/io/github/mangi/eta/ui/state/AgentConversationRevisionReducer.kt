@@ -1,8 +1,13 @@
 package io.github.mangi.eta.ui.state
 
+import io.github.mangi.eta.agent.model.AgentConversationCodec
 import io.github.mangi.eta.agent.model.provider.AgentModelClient
+import io.github.mangi.eta.agent.model.provider.AgentModelClient.ConversationMessage
 import io.github.mangi.eta.ui.model.AgentChatMessageUi
 import io.github.mangi.eta.ui.model.AgentChatUiState
+import io.github.mangi.eta.ui.model.AgentMessageUi
+import org.json.JSONArray
+import org.json.JSONObject
 import io.github.mangi.eta.ui.model.UserMessageUi
 
 /** 以用户轮次为边界同步裁剪展示消息与模型上下文。 */
@@ -101,6 +106,70 @@ internal object AgentConversationRevisionReducer {
             messageEdit = null,
         )
     }
+
+    fun removeSelectedFromJournal(
+        state: AgentChatUiState,
+        removedIds: Set<String>,
+    ): List<ConversationMessage> {
+        val journal = state.journal.ifEmpty { state.history }
+        val visibleByHistoryId = state.messages.mapNotNull { message ->
+            val linkedId = state.roleplayMessages.links[message.id]?.transcriptMessageId
+            val historyId = when (message) {
+                is UserMessageUi -> linkedId ?: message.id
+                is AgentMessageUi -> linkedId ?: assistantHistoryId(message.id)
+                else -> return@mapNotNull null
+            }
+            historyId to message
+        }.groupBy({ it.first }, { it.second })
+        val roleplayIdsByHistoryId = state.roleplayMessages.links.entries
+            .groupBy { it.value.transcriptMessageId }
+        val legacyIds = journal.filter {
+            it.messageId.isEmpty() && it.content.isNotBlank() && (it.role == "user" || it.role == "assistant")
+        }.groupingBy { it.role to it.content }.eachCount()
+        val visibleByText = state.messages.mapNotNull {
+            when (it) {
+                is UserMessageUi -> ("user" to it.content) to it.id
+                is AgentMessageUi -> ("assistant" to it.content) to it.id
+                else -> null
+            }
+        }.groupBy({ it.first }, { it.second })
+        val toolIds = mutableSetOf<String>()
+        return journal.mapNotNull { entry ->
+            if (entry.contextSummary) return@mapNotNull null
+            val messages = visibleByHistoryId[entry.messageId].orEmpty()
+            val linkedIds = roleplayIdsByHistoryId[entry.messageId].orEmpty()
+                .sortedBy { it.value.blockOrder }
+                .map { it.key }
+            val ids = if (entry.messageId.isEmpty() && legacyIds[entry.role to entry.content] == 1) {
+                listOfNotNull(visibleByText[entry.role to entry.content]?.singleOrNull())
+            } else {
+                linkedIds.ifEmpty { messages.map { it.id } }
+            }
+            if (ids.none(removedIds::contains)) return@mapNotNull entry
+
+            if (entry.toolCallsJson.isNotBlank()) {
+                runCatching { JSONArray(entry.toolCallsJson) }.getOrNull()?.let { calls ->
+                    AgentConversationCodec.parseToolCalls(JSONObject().put("tool_calls", calls))
+                        .mapTo(toolIds) { it.id }
+                }
+            }
+            val remaining = ids.filterNot(removedIds::contains)
+            if (remaining.isEmpty()) return@mapNotNull null
+            // 重新组合仍可见的正文时，原轮次的签名和工具调用不能再随修改后的正文重放。
+            val content = remaining.mapNotNull { id ->
+                messages.filterIsInstance<AgentMessageUi>().firstOrNull { it.id == id }?.content
+                    ?: state.roleplayOriginalContents[id]
+            }
+            ConversationMessage(role = entry.role, content = content.joinToString("\n\n"), messageId = entry.messageId)
+                .takeIf { content.isNotEmpty() }
+        }.filterNot { it.role == "tool" && it.toolCallId in toolIds }
+    }
+
+    private fun assistantHistoryId(id: String): String =
+        if (id.startsWith("assistant-run-") &&
+            (id.substringAfterLast('-').toIntOrNull() != null || id.endsWith("-result")) &&
+            id.substringBeforeLast('-').substringAfterLast('-').toIntOrNull() != null
+        ) id.substringBeforeLast('-') else id
 
     fun visibleMessagesForEdit(
         messages: List<AgentChatMessageUi>,

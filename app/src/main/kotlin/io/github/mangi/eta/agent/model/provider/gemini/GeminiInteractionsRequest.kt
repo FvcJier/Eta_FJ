@@ -203,11 +203,35 @@ internal object GeminiInteractionHistory {
                     }
                     converted.put(image)
                 }
+                // Gemini 的视频输入：内联走 inline_data，远程走 file_data。
+                "video_url" -> converted.put(videoPart(item))
                 else -> throw IllegalArgumentException(
                     AppStrings.get(R.string.provider_err_gemini_input_type_unsupported, "Gemini 不支持该输入内容类型。"),
                 )
             }
         }
         return converted
+    }
+
+    private fun videoPart(item: JSONObject): JSONObject {
+        val url = item.optJSONObject("video_url")?.optString("url").orEmpty()
+        require(url.isNotBlank()) {
+            AppStrings.get(R.string.provider_err_gemini_video_url_missing, "Gemini 视频输入缺少引用。")
+        }
+        val video = JSONObject().put("type", "video")
+        if (url.startsWith("data:video/", ignoreCase = true)) {
+            val comma = url.indexOf(',')
+            require(comma > 0 && url.substring(0, comma).endsWith(";base64", ignoreCase = true)) {
+                AppStrings.get(R.string.provider_err_gemini_video_source, "Gemini 视频输入必须为 Base64 视频或可访问的视频地址。")
+            }
+            video.put("mime_type", url.substring(5, comma).substringBefore(';'))
+                .put("data", url.substring(comma + 1))
+        } else {
+            require(url.startsWith("https://") || url.startsWith("http://")) {
+                AppStrings.get(R.string.provider_err_gemini_video_url_invalid, "Gemini 视频输入地址无效。")
+            }
+            video.put("uri", url)
+        }
+        return video
     }
 }

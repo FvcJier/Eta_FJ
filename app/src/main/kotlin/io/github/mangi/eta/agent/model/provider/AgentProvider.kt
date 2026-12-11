@@ -51,6 +51,12 @@ internal data class ProviderRequest(
     val sessionId: String = java.util.UUID.randomUUID().toString(),
     val purpose: ProviderRequestPurpose = ProviderRequestPurpose.CHAT,
     val toolResultImages: Map<String, List<AgentModelClient.ModelImage>> = emptyMap(),
+    /**
+     * 本轮原生视频输入；默认空，既有调用点零改动。
+     * 与 [messages] 里的 `video_url` 块是同一份数据的两种视图：Provider 只读这里，
+     * 不重排、不改写 messages，保证请求前缀与提示缓存断点稳定。
+     */
+    val videos: List<AgentModelClient.VideoAttachment> = emptyList(),
 ) {
     val effectiveConfig: AgentModelClient.ModelConfig get() {
         val connected = ProviderConnectionProfile.forAuthMode(config.authMode)?.let { profile ->

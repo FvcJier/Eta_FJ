@@ -46,6 +46,7 @@ internal object ProviderParameterDiagnostics {
     private val requestParameterRoots = setOf(
         "model", "input", "system_instruction", "tools", "generation_config", "response_format",
         "stream", "store", "previous_interaction_id", "background", "safety_settings", "service_tier",
+        "messages", "contents", "parts",
     )
     private val publicParameterNames = requestParameterRoots + setOf(
         "content", "type", "role", "name", "description", "parameters", "properties", "items",
@@ -53,6 +54,9 @@ internal object ProviderParameterDiagnostics {
         "minimum", "maximum", "minItems", "maxItems", "minLength", "maxLength", "pattern",
         "thinking_level", "thinking_summaries", "tool_choice", "max_output_tokens", "temperature", "top_p",
         "text", "data", "uri", "mime_type", "schema", "arguments", "result", "call_id", "signature",
+        // 视频输入相关字段纳入诊断：服务商拒绝视频时能直接看出是哪个字段不合法。
+        "video_url", "input_video", "input_file", "file_data", "file_uri", "inline_data",
+        "mimeType", "fileUri", "inlineData", "duration_ms", "width", "height", "filename",
     )
     private val parameterPath = Regex("[A-Za-z_][A-Za-z0-9_]*(?:\\[[0-9]{1,6}])?(?:\\.[A-Za-z_][A-Za-z0-9_]*(?:\\[[0-9]{1,6}])?)*")
 }

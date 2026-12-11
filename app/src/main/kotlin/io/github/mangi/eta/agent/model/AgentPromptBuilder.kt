@@ -21,7 +21,9 @@ internal object AgentPromptBuilder {
         rootAvailable: Boolean = false,
         roleplayContext: RoleplayRunContext? = null,
         executionContext: TerminalExecutionContext? = null,
+        armorContext: String = "",
         extraSystemContext: String = "",
+        videos: List<AgentModelClient.VideoAttachment> = emptyList(),
     ): JSONArray {
         val messages = buildSystemMessages(
             config,
@@ -30,12 +32,13 @@ internal object AgentPromptBuilder {
             rootAvailable,
             roleplayContext,
             executionContext,
+            armorContext,
             extraSystemContext,
         )
         history.forEach { item ->
             runCatching { AgentConversationCodec.toJsonObject(item) }.getOrNull()?.let(messages::put)
         }
-        messages.put(AgentConversationCodec.userMessage(prompt, images))
+        messages.put(AgentConversationCodec.userMessage(prompt, images, videos))
         return messages
     }
 
@@ -51,9 +54,14 @@ internal object AgentPromptBuilder {
         rootAvailable: Boolean,
         roleplayContext: RoleplayRunContext? = null,
         executionContext: TerminalExecutionContext? = null,
+        armorContext: String = "",
         extraSystemContext: String = "",
     ): JSONArray {
         val messages = JSONArray()
+        // 破甲层紧贴最前面：模型的注意力权重最高，且它一次 run 内不变，缓存代价只付一次。
+        if (armorContext.isNotBlank()) {
+            messages.put(systemMessage(armorContext))
+        }
         if (roleplayContext == null && config.systemPrompt.isNotBlank()) {
             messages.put(systemMessage(config.systemPrompt))
         }
@@ -230,6 +238,12 @@ internal object AgentPromptBuilder {
                 appendLine("<memory_headings>")
                 appendLine(context.headingIndex)
                 appendLine("</memory_headings>")
+            }
+            // 结构化事实与 MEMORY.md 快照一起冻结：事实块由 ConversationMemoryPins 按会话固定，
+            // lastUsedAt 不参与指纹，检索命中不会让系统提示抖动。
+            if (context.factsBlock.isNotBlank()) {
+                appendLine()
+                appendLine(context.factsBlock)
             }
         }.trim()
         return systemMessage(body)

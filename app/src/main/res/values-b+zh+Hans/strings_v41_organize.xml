@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v4.1 会话组织与消息级能力：文件夹、标签、归档、批量操作、引用回复、关键词高亮。 -->
+    <string name="v41_organize_folders_title">文件夹</string>
+    <string name="v41_organize_folders_empty">还没有文件夹</string>
+    <string name="v41_organize_folder_name">文件夹名称</string>
+    <string name="v41_organize_folder_add">新建文件夹</string>
+    <string name="v41_organize_folder_rename">重命名文件夹</string>
+    <string name="v41_organize_folder_delete_title">删除文件夹</string>
+    <string name="v41_organize_folder_delete_summary">文件夹内的会话会保留，并退回未归类。</string>
+    <string name="v41_organize_folder_move_up">上移文件夹</string>
+    <string name="v41_organize_folder_move_down">下移文件夹</string>
+    <string name="v41_organize_folder_count">%1$d 个会话</string>
+    <string name="v41_organize_folder_name_empty">请输入文件夹名称</string>
+    <string name="v41_organize_folder_saved">文件夹已保存</string>
+    <string name="v41_organize_folder_save_failed">文件夹保存失败</string>
+
+    <string name="v41_organize_tags_title">标签</string>
+    <string name="v41_organize_tags_empty">还没有标签</string>
+    <string name="v41_organize_tag_name">标签名称</string>
+    <string name="v41_organize_tag_add">新建标签</string>
+    <string name="v41_organize_tag_rename">重命名标签</string>
+    <string name="v41_organize_tag_delete_title">删除标签</string>
+    <string name="v41_organize_tag_delete_summary">该标签会从所有使用它的会话上移除。</string>
+    <string name="v41_organize_tag_name_empty">请输入标签名称</string>
+    <string name="v41_organize_tag_duplicate">同名标签已存在</string>
+    <string name="v41_organize_tag_saved">标签已保存</string>
+    <string name="v41_organize_tag_save_failed">标签保存失败</string>
+    <string name="v41_organize_note">文件夹与标签按会话保存；删除文件夹或标签不会删除任何会话。</string>
+
+    <string name="v41_organize_section_folders">文件夹</string>
+    <string name="v41_organize_section_uncategorized">未归类</string>
+    <string name="v41_organize_section_archived">已归档</string>
+    <string name="v41_organize_section_main">会话</string>
+
+    <string name="v41_organize_view_main">会话</string>
+    <string name="v41_organize_view_archived">已归档</string>
+    <string name="v41_organize_toggle_archived">显示已归档</string>
+    <string name="v41_organize_archived_empty">没有已归档的会话</string>
+
+    <string name="v41_organize_batch_select">选择会话</string>
+    <string name="v41_organize_batch_exit">退出多选</string>
+    <string name="v41_organize_batch_selected">已选 %1$d 个</string>
+    <string name="v41_organize_batch_move">移到文件夹</string>
+    <string name="v41_organize_batch_tag">加标签</string>
+    <string name="v41_organize_batch_archive">归档</string>
+    <string name="v41_organize_batch_unarchive">恢复</string>
+    <string name="v41_organize_batch_delete">删除</string>
+    <string name="v41_organize_batch_delete_title">删除会话</string>
+    <string name="v41_organize_batch_delete_summary">将永久删除 %1$d 个会话。</string>
+    <string name="v41_organize_batch_done">完成</string>
+    <string name="v41_organize_pick_folder">选择文件夹</string>
+    <string name="v41_organize_pick_tag">添加标签</string>
+    <string name="v41_organize_tag_hint">输入标签名称</string>
+    <string name="v41_organize_no_suggestions">没有匹配的标签</string>
+
+    <string name="v41_organize_action_archive">归档</string>
+    <string name="v41_organize_action_unarchive">恢复</string>
+    <string name="v41_organize_action_move">移到文件夹</string>
+    <string name="v41_organize_action_tag">加标签</string>
+    <string name="v41_organize_action_untag">移除标签</string>
+
+    <string name="v41_quote_action">引用回复</string>
+    <string name="v41_quote_bar_label">引用</string>
+    <string name="v41_quote_bar_clear">取消引用</string>
+    <string name="v41_quote_jump">跳转到被引用的消息</string>
+    <string name="v41_quote_missing">被引用的消息已不可用</string>
+
+    <string name="v41_message_select">选择消息</string>
+    <string name="v41_message_select_exit">退出多选</string>
+    <string name="v41_message_selected">已选 %1$d 条</string>
+    <string name="v41_message_delete_selected">删除所选</string>
+    <string name="v41_message_delete_title">删除消息</string>
+    <string name="v41_message_delete_summary">将永久删除 %1$d 条消息。</string>
+    <string name="v41_message_select_all">全选</string>
+</resources>

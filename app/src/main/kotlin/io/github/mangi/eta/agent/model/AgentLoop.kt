@@ -1,6 +1,8 @@
 package io.github.mangi.eta.agent.model
 
 import io.github.mangi.eta.R
+import io.github.mangi.eta.agent.armor.ArmorRetryPolicy
+import io.github.mangi.eta.agent.armor.RefusalDetector
 import io.github.mangi.eta.agent.runtime.ipc.AgentEvent
 import io.github.mangi.eta.agent.runtime.AgentRunController
 import io.github.mangi.eta.agent.runtime.AgentTokenUsage
@@ -17,12 +19,16 @@ import org.json.JSONObject
 import io.github.mangi.eta.agent.model.format.AgentTraceFormatter
 import io.github.mangi.eta.agent.model.format.CitationFormatter
 import io.github.mangi.eta.agent.model.format.CitationSource
+import io.github.mangi.eta.agent.model.failover.ModelFailover
+import io.github.mangi.eta.agent.model.failover.ModelFailoverChain
+import io.github.mangi.eta.agent.model.failover.ModelFailoverSignal
 import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.model.provider.AgentModelFailure
 import io.github.mangi.eta.agent.model.provider.AgentModelRetry
 import io.github.mangi.eta.agent.model.provider.AgentProviderClient
 import io.github.mangi.eta.agent.model.provider.AssistantBlockKind
 import io.github.mangi.eta.agent.model.provider.AssistantStopReason
+import io.github.mangi.eta.agent.model.provider.ProviderClientFactory
 import io.github.mangi.eta.agent.model.provider.ProviderEvent
 import io.github.mangi.eta.agent.model.provider.ProviderRequest
 import io.github.mangi.eta.agent.model.provider.ProviderRequestPurpose
@@ -36,10 +42,10 @@ import io.github.mangi.eta.agent.model.provider.ProviderResponse
  * 由模型自然结束、取消或错误终止。
  */
 internal class AgentLoop(
-    private val config: AgentModelClient.ModelConfig,
+    private var config: AgentModelClient.ModelConfig,
     private val messages: JSONArray,
     private val tools: JSONArray,
-    private val provider: AgentProviderClient,
+    provider: AgentProviderClient,
     private val toolExecutor: AgentModelClient.ToolExecutor,
     private val runController: AgentRunController,
     private val traceFormatter: AgentTraceFormatter,
@@ -55,6 +61,16 @@ internal class AgentLoop(
     private val purpose: ProviderRequestPurpose = ProviderRequestPurpose.CHAT,
     private val roleplayContext: RoleplayRunContext? = null,
     initialSupplementIndex: Int = 0,
+    private val armorEnabled: Boolean = false,
+    private val armorRetryMax: Int = 0,
+    /** 备用模型链；仅在模型请求失败时消费，正常轮次零开销。 */
+    private val failoverCandidates: List<ModelFailoverChain.Resolved> = emptyList(),
+    /** 命中即转移的 HTTP 状态码；空集合表示不按状态码转移。 */
+    private val failoverStatusCodes: Set<Int> = emptySet(),
+    /** 故障转移后按新配置取 Provider；换服务商必须换协议客户端。 */
+    private val failoverProviderFactory: (AgentModelClient.ModelConfig) -> AgentProviderClient =
+        ProviderClientFactory::getClient,
+    private val onRoundUsage: (AgentModelClient.ModelConfig, AgentTokenUsage) -> Unit = { _, _ -> },
 ) {
     data class Result(
         val content: String,
@@ -78,6 +94,10 @@ internal class AgentLoop(
     private val fetchedWebSources = mutableListOf<CitationSource>()
     private val searchedWebSources = mutableListOf<CitationSource>()
     private var precedingTools: JSONArray? = null
+    /** 故障转移游标；链为空时永不推进。 */
+    private val failover = ModelFailover(failoverCandidates)
+    /** 当前轮实际使用的 Provider；转移时按新配置重建。 */
+    private var provider: AgentProviderClient = provider
     private val context = AgentContextSession(
         config, messages, systemCount, operationId, provider, runController,
         { sensitiveToolCallIds }, onEvent, onContextSnapshot, { transcript.length() },
@@ -86,8 +106,13 @@ internal class AgentLoop(
         mainSessionId = sessionId,
         messageProjector = { source -> roleplayContext?.projectMessages(source) ?: source },
         enableCacheReuse = true,
+        providerRef = { this.provider },
+        configRef = { config },
     )
     private var supplementIndex = initialSupplementIndex
+
+    /** 本次 run 已消耗的破甲重试次数；用户插话后归零。 */
+    private var armorAttempt = 0
 
     fun contextSnapshot(): AgentContextSnapshot? = context.snapshot()
 
@@ -170,82 +195,119 @@ internal class AgentLoop(
             var lastTextBlockChars = 0
             val reasoningLengthBeforeRound = accumulatedReasoning.length
             val completedRound = try {
-                modelRetry.complete(
-                    initialRound = round,
-                    request = ProviderRequest(config, requestMessages, roundTools, sessionId, purpose, pendingToolResultImages),
-                    provider = provider,
-                    controller = runController,
-                    onEvent = { event ->
-                        if (event is AgentEvent.RoundStarted) {
-                            roundInputTokens = null
-                            roundUsage = null
-                            stepStartedAtMs = monotonicNowMs()
-                            firstTokenAtMs = null
-                            lastTextBlockIndex = null
-                            lastTextBlockChars = 0
-                        }
-                        onEvent(event)
-                    },
-                    onProviderEvent = { attemptRound, providerEvent ->
-                        if (!purpose.allowsTools && (providerEvent is ProviderEvent.HostedToolStarted ||
-                                providerEvent is ProviderEvent.BlockStart && providerEvent.kind == AssistantBlockKind.TOOL_CALL)) {
-                            throw AgentModelFailure(
-                                "REPLY_REWRITE_TOOL_CALL",
-                                false,
-                                AppStrings.get(
-                                    R.string.loop_err_reply_rewrite_tool_call,
-                                    "改写回复时模型请求了工具，已停止；原回复未改变。",
-                                ),
-                            )
-                        }
-                        if (providerEvent is ProviderEvent.RequestStarted) {
-                            stepStartedAtMs = monotonicNowMs()
-                            firstTokenAtMs = null
-                        }
-                        if (firstTokenAtMs == null &&
-                            providerEvent is ProviderEvent.BlockDelta &&
-                            providerEvent.delta.isNotEmpty()
-                        ) {
-                            firstTokenAtMs = monotonicNowMs()
-                        }
-                        if (providerEvent is ProviderEvent.Usage) {
-                            roundUsage = providerEvent.usage
-                            roundInputTokens = providerEvent.contextInputTokens ?: roundInputTokens
-                        }
-                        if (providerEvent is ProviderEvent.BlockStart &&
-                            providerEvent.kind == AssistantBlockKind.THINKING
-                        ) {
-                            thinkingBlockStartMs[attemptRound to providerEvent.index] = monotonicNowMs()
-                        }
-                        if (providerEvent is ProviderEvent.BlockDelta &&
-                            providerEvent.kind == AssistantBlockKind.THINKING
-                        ) {
-                            thinkingBlockStartMs.putIfAbsent(attemptRound to providerEvent.index, monotonicNowMs())
-                            accumulatedReasoning.append(providerEvent.delta)
-                        }
-                        if (providerEvent is ProviderEvent.BlockDelta &&
-                            providerEvent.kind == AssistantBlockKind.TEXT
-                        ) {
-                            if (lastTextBlockIndex != providerEvent.index) {
-                                lastTextBlockIndex = providerEvent.index
+                try {
+                    modelRetry.complete(
+                        initialRound = round,
+                        request = ProviderRequest(config, requestMessages, roundTools, sessionId, purpose, pendingToolResultImages),
+                        provider = provider,
+                        controller = runController,
+                        failoverStatusCodes = failoverStatusCodes,
+                        failoverAvailable = { !failover.exhausted },
+                        failoverConfigured = { failoverCandidates.isNotEmpty() },
+                        onEvent = { event ->
+                            if (event is AgentEvent.RoundStarted) {
+                                roundInputTokens = null
+                                roundUsage = null
+                                stepStartedAtMs = monotonicNowMs()
+                                firstTokenAtMs = null
+                                lastTextBlockIndex = null
                                 lastTextBlockChars = 0
                             }
-                            lastTextBlockChars += providerEvent.delta.length
+                            onEvent(event)
+                        },
+                        onProviderEvent = { attemptRound, providerEvent ->
+                            if (!purpose.allowsTools && (providerEvent is ProviderEvent.HostedToolStarted ||
+                                    providerEvent is ProviderEvent.BlockStart && providerEvent.kind == AssistantBlockKind.TOOL_CALL)) {
+                                throw AgentModelFailure(
+                                    "REPLY_REWRITE_TOOL_CALL",
+                                    false,
+                                    AppStrings.get(
+                                        R.string.loop_err_reply_rewrite_tool_call,
+                                        "改写回复时模型请求了工具，已停止；原回复未改变。",
+                                    ),
+                                )
+                            }
+                            if (providerEvent is ProviderEvent.RequestStarted) {
+                                stepStartedAtMs = monotonicNowMs()
+                                firstTokenAtMs = null
+                            }
+                            if (firstTokenAtMs == null &&
+                                providerEvent is ProviderEvent.BlockDelta &&
+                                providerEvent.delta.isNotEmpty()
+                            ) {
+                                firstTokenAtMs = monotonicNowMs()
+                            }
+                            if (providerEvent is ProviderEvent.Usage) {
+                                roundUsage = providerEvent.usage
+                                roundInputTokens = providerEvent.contextInputTokens ?: roundInputTokens
+                            }
+                            if (providerEvent is ProviderEvent.BlockStart &&
+                                providerEvent.kind == AssistantBlockKind.THINKING
+                            ) {
+                                thinkingBlockStartMs[attemptRound to providerEvent.index] = monotonicNowMs()
+                            }
+                            if (providerEvent is ProviderEvent.BlockDelta &&
+                                providerEvent.kind == AssistantBlockKind.THINKING
+                            ) {
+                                thinkingBlockStartMs.putIfAbsent(attemptRound to providerEvent.index, monotonicNowMs())
+                                accumulatedReasoning.append(providerEvent.delta)
+                            }
+                            if (providerEvent is ProviderEvent.BlockDelta &&
+                                providerEvent.kind == AssistantBlockKind.TEXT
+                            ) {
+                                if (lastTextBlockIndex != providerEvent.index) {
+                                    lastTextBlockIndex = providerEvent.index
+                                    lastTextBlockChars = 0
+                                }
+                                lastTextBlockChars += providerEvent.delta.length
+                            }
+                            if (providerEvent is ProviderEvent.BlockEnd &&
+                                providerEvent.kind == AssistantBlockKind.TEXT
+                            ) {
+                                lastTextBlockIndex = providerEvent.index
+                                lastTextBlockChars = providerEvent.content.length
+                            }
+                            if (providerEvent !is ProviderEvent.Usage) {
+                                providerEvent.toAgentEvent(attemptRound)?.let(onEvent)
+                            }
+                        },
+                        discardAttemptReasoning = { accumulatedReasoning.setLength(reasoningLengthBeforeRound) },
+                    ).also { response ->
+                        // UI 事件显示累计值，台账记录实际模型的单次请求用量。
+                        if (purpose == ProviderRequestPurpose.CHAT) {
+                            roundUsage?.let { onRoundUsage(config, it) }
                         }
-                        if (providerEvent is ProviderEvent.BlockEnd &&
-                            providerEvent.kind == AssistantBlockKind.TEXT
-                        ) {
-                            lastTextBlockIndex = providerEvent.index
-                            lastTextBlockChars = providerEvent.content.length
-                        }
-                        if (providerEvent !is ProviderEvent.Usage) {
-                            providerEvent.toAgentEvent(attemptRound)?.let(onEvent)
-                        }
-                    },
-                    discardAttemptReasoning = { accumulatedReasoning.setLength(reasoningLengthBeforeRound) },
-                ).also { response ->
-                    rejectContentFilter(response.response)
-                    if (purpose == ProviderRequestPurpose.CHAT) validateChatResponse(response.response)
+                        rejectContentFilter(response.response)
+                        if (purpose == ProviderRequestPurpose.CHAT) validateChatResponse(response.response)
+                    }
+                } catch (signal: ModelFailoverSignal) {
+                    // 故障转移与破甲同构：检测在 appendMessage 之前，命中即丢弃整轮，
+                    // 切换在新轮次开始前完成，已写入历史的 assistant 消息一个字节都不动。
+                    val next = failover.next(config)
+                    if (next == null) throw signal.failure
+                    runController.throwIfCancelled()
+                    val switchedProvider = runCatching { failoverProviderFactory(next) }.getOrNull()
+                        ?: throw signal.failure
+                    config = next
+                    provider = switchedProvider
+                    accumulatedReasoning.setLength(reasoningLengthBeforeRound)
+                    thinkingBlockStartMs.clear()
+                    turnMetrics.reset()
+                    fetchedWebSources.clear()
+                    searchedWebSources.clear()
+                    onEvent(
+                        AgentEvent.ModelRetryScheduled(
+                            round = round,
+                            attempt = failover.attempted,
+                            maxAttempts = failover.total,
+                            delayMs = 0,
+                            reasonCode = signal.failure.code,
+                            origin = AgentEvent.ModelRetryScheduled.ORIGIN_FAILOVER,
+                            modelName = next.modelDisplayName.ifBlank { next.model },
+                        ),
+                    )
+                    round += 1
+                    continue
                 }
             } finally {
                 // 同一回合的重试仍需原始观察；整个回合结束后才移除截图。
@@ -260,6 +322,38 @@ internal class AgentLoop(
             val providerResponse = completedRound.response
 
             runController.throwIfCancelled()
+
+            // 破甲：拒答/半拒答必须在本轮写入 history 之前丢弃。
+            // 一旦 appendMessage 执行，被拒内容就进了上下文，之后只能靠用户重开会话，
+            // 无法自动恢复（带截断签名继续请求还会被上游判为改动 thinking 块）。
+            if (purpose == ProviderRequestPurpose.CHAT && armorEnabled && armorAttempt < armorRetryMax) {
+                val candidate = providerResponse.assistantMessage.optString("content").trim()
+                val refused = candidate.isNotBlank() &&
+                    (RefusalDetector.looksLikeRefusal(candidate) ||
+                        RefusalDetector.looksLikePartialRefusal(candidate))
+                if (refused) {
+                    armorAttempt += 1
+                    onEvent(
+                        AgentEvent.ModelRetryScheduled(
+                            round = round,
+                            attempt = armorAttempt,
+                            maxAttempts = armorRetryMax,
+                            delayMs = 0,
+                            reasonCode = "ARMOR_REFUSAL",
+                            origin = AgentEvent.ModelRetryScheduled.ORIGIN_ARMOR,
+                        ),
+                    )
+                    appendMessageBeforePendingObservation(armorNudgeMessage(armorAttempt))
+                    context.userAppended()
+                    turnMetrics.reset()
+                    fetchedWebSources.clear()
+                    searchedWebSources.clear()
+                    accumulatedReasoning.setLength(reasoningLengthBeforeRound)
+                    round += 1
+                    continue
+                }
+            }
+
             val assistantMessage = providerResponse.assistantMessage
             val toolCalls = AgentConversationCodec.parseToolCalls(assistantMessage)
             if (!purpose.allowsTools && toolCalls.isNotEmpty()) {
@@ -446,6 +540,8 @@ internal class AgentLoop(
         turnMetrics.reset()
         fetchedWebSources.clear()
         searchedWebSources.clear()
+        // 用户主动插话说明需求已变，旧的重试预算不再适用。
+        armorAttempt = 0
         return true
     }
 
@@ -456,6 +552,7 @@ internal class AgentLoop(
         turnMetrics.reset()
         fetchedWebSources.clear()
         searchedWebSources.clear()
+        armorAttempt = 0
         return true
     }
 
@@ -486,6 +583,24 @@ internal class AgentLoop(
         AgentConversationCodec.userTextMessage(steeringPrompt(supplement))
             .put("_eta_message_id", "user-$operationId-supplement-${++supplementIndex}")
             .put("_eta_steering", true)
+
+    /**
+     * 破甲重试的修正消息。
+     *
+     * 用 user 角色而不是 system：system 消息会改动请求前缀，让本轮之前已缓存的历史
+     * 全部失效；user 消息只追加在尾部，缓存只多算一条。
+     *
+     * `_eta_steering = true` 让 OpenAI 与 Anthropic 两条链路都把它当补充消息处理
+     * （不推进 turn 边界），语义与运行时插话一致。
+     */
+    private fun armorNudgeMessage(attempt: Int): JSONObject {
+        val nudge = ArmorRetryPolicy.nudgeFor(attempt)
+        return AgentConversationCodec.userTextMessage(
+            if (attempt == 1) ArmorRetryPolicy.withSeed(nudge) else nudge,
+        )
+            .put("_eta_message_id", "user-$operationId-armor-$attempt")
+            .put("_eta_steering", true)
+    }
 
     private fun executeToolBatch(
         round: Int,

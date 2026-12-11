@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v4.1 附件域：视频附件与 PDF/Office 预解析。 -->
+    <string name="attachment_group_input">Attachment input</string>
+    <string name="attachment_group_limits">Current hard limits</string>
+    <string name="attachment_video">Video</string>
+    <string name="attachment_video_enabled">Video attachments</string>
+    <string name="attachment_video_enabled_summary">When the model has no video input, sample 4 to 8 frames locally and send them as images</string>
+    <string name="attachment_parser_enabled">Document pre-parsing</string>
+    <string name="attachment_parser_enabled_summary">Extract text from PDF, Word, Excel and PowerPoint attachments before sending</string>
+    <string name="attachment_limits_summary">Video up to %1$d MB, %2$d to %3$d frames at %4$d px long edge.\nDocuments up to %5$d MB, digest at most %6$d characters, parse timeout %7$d seconds.\nThe original file path is always kept so the model can read the full text itself.</string>
+    <string name="attachment_limits_native_summary">Native video upload is used only for models with video input, and only up to %1$d MB; larger videos fall back to sampled frames.</string>
+    <string name="attachment_video_disabled">Video attachments are turned off in settings</string>
+    <string name="attachment_video_not_a_video">The selected file is not a supported video</string>
+    <string name="attachment_video_too_large">The video is too large to sample frames</string>
+    <string name="attachment_video_no_frames">No frame could be read from this video</string>
+    <string name="provider_err_anthropic_video_unsupported">The Anthropic Messages API has no video input, so this model cannot take video attachments. Switch to a model with video input, or let Eta sample frames and send them as images.</string>
+    <string name="provider_err_gemini_video_url_missing">Gemini video input is missing its reference.</string>
+    <string name="provider_err_gemini_video_source">Gemini video input must be a Base64 video or a reachable video address.</string>
+    <string name="provider_err_gemini_video_url_invalid">Gemini video input address is invalid.</string>
+</resources>

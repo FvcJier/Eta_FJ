@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.AccountTree
+import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.BugReport
@@ -22,6 +23,9 @@ import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Compress
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.FactCheck
+import androidx.compose.material.icons.rounded.FolderSpecial
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.ImportContacts
 import androidx.compose.material.icons.rounded.Info
@@ -30,6 +34,7 @@ import androidx.compose.material.icons.rounded.JoinLeft
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Paid
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PowerSettingsNew
@@ -40,6 +45,7 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SportsBar
 import androidx.compose.material.icons.rounded.SupportAgent
 import androidx.compose.material.icons.rounded.SwipeUp
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.TravelExplore
@@ -101,7 +107,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.setValue
 
 @Composable
-private fun SettingsGroupCard(content: @Composable () -> Unit) {
+internal fun SettingsGroupCard(content: @Composable () -> Unit) {
     Card(
         modifier = Modifier
             .padding(horizontal = 12.dp)
@@ -112,7 +118,7 @@ private fun SettingsGroupCard(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun SettingsIcon(
+internal fun SettingsIcon(
     icon: ImageVector,
     enabled: Boolean = true,
 ) {
@@ -139,10 +145,10 @@ private data class SettingsSystemStatus(
 private var cachedSettingsSystemStatus: SettingsSystemStatus? = null
 
 /**
- * 模块配置界面。
+ * 妯″潡閰嶇疆鐣岄潰銆?
  *
- * 开关默认值由 [Prefs.Keys.BOOLEAN_DEFAULTS] 统一定义。Eta Runtime 自己消费的开关写入
- * App 本地配置；仅 Hook 消费的开关通过 RemotePreferences 提交到 LSPosed。
+ * 寮€鍏抽粯璁ゅ€肩敱 [Prefs.Keys.BOOLEAN_DEFAULTS] 缁熶竴瀹氫箟銆侲ta Runtime 鑷繁娑堣垂鐨勫紑鍏冲啓鍏?
+ * App 鏈湴閰嶇疆锛涗粎 Hook 娑堣垂鐨勫紑鍏抽€氳繃 RemotePreferences 鎻愪氦鍒?LSPosed銆?
  */
 @Composable
 internal fun SettingsScreen(
@@ -163,7 +169,7 @@ private fun SettingsPageContent(
     val enhancementHistory = remember(context.applicationContext) { EnhancementSettingsHistory(context) }
     var hasConnectedFramework by remember { mutableStateOf(enhancementHistory.hasConnected) }
 
-    // 无障碍状态走异步查询，避免首帧进入设置页时在主线程触发同步 Binder IPC。
+    // 鏃犻殰纰嶇姸鎬佽蛋寮傛鏌ヨ锛岄伩鍏嶉甯ц繘鍏ヨ缃〉鏃跺湪涓荤嚎绋嬭Е鍙戝悓姝?Binder IPC銆?
     var systemStatus by remember {
         mutableStateOf(cachedSettingsSystemStatus ?: SettingsSystemStatus())
     }
@@ -171,7 +177,7 @@ private fun SettingsPageContent(
     val accessibilityProtectionEnabled = systemStatus.accessibilityProtectionEnabled
     var accessibilityProtectionPending by remember { mutableStateOf(false) }
 
-    // 关于组：版本信息与更新检查。结果对话框在列表外渲染，状态需要页面级 owner。
+    // 鍏充簬缁勶細鐗堟湰淇℃伅涓庢洿鏂版鏌ャ€傜粨鏋滃璇濇鍦ㄥ垪琛ㄥ娓叉煋锛岀姸鎬侀渶瑕侀〉闈㈢骇 owner銆?
     val appVersionName = BuildConfig.VERSION_NAME
     val appVersionSummary = stringResource(R.string.ui_about_fork_version, appVersionName, BuildConfig.VERSION_CODE.toString())
     val openUrl: (String) -> Unit = { url ->
@@ -206,7 +212,7 @@ private fun SettingsPageContent(
         }
     }
 
-    // Provider / Model 选中状态展示
+    // Provider / Model 閫変腑鐘舵€佸睍绀?
     val initialProviders = remember { ProviderRepository.cachedProviders() }
     val initialProviderId = remember { RuntimeConfigRepository.cachedSelectedProviderId() }
     val initialModelId = remember { RuntimeConfigRepository.cachedSelectedModelId() }
@@ -226,8 +232,8 @@ private fun SettingsPageContent(
         "$providerDisplayName / ${selectedModel?.displayName ?: stringResource(R.string.settings_model_not_selected)}"
     } ?: stringResource(R.string.settings_not_configured)
 
-    // prefs 绑定到 XposedService：service 到达时切换到 RemotePreferences（跨进程提交到
-    // LSPosed 数据库）；未就绪时保持 null，UI 禁止修改。
+    // prefs 缁戝畾鍒?XposedService锛歴ervice 鍒拌揪鏃跺垏鎹㈠埌 RemotePreferences锛堣法杩涚▼鎻愪氦鍒?
+    // LSPosed 鏁版嵁搴擄級锛涙湭灏辩华鏃朵繚鎸?null锛孶I 绂佹淇敼銆?
     var prefs by remember {
         mutableStateOf(Prefs.cachedRemotePreferencesForUi(EtaApp.serviceInstance))
     }
@@ -537,6 +543,38 @@ private fun SettingsPageContent(
                     startAction = { SettingsIcon(Icons.AutoMirrored.Rounded.MenuBook) },
                     onClick = { onNavigate(AppRoute.Memory) },
                 )
+                ArrowPreference(
+                    title = stringResource(R.string.v41_memory_facts_title),
+                    summary = stringResource(R.string.v41_memory_facts_summary),
+                    startAction = { SettingsIcon(Icons.Rounded.FactCheck) },
+                    onClick = { onNavigate(AppRoute.MemoryFacts) },
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.v41_organize_title),
+                    summary = stringResource(R.string.v41_organize_summary),
+                    startAction = { SettingsIcon(Icons.Rounded.FolderSpecial) },
+                    onClick = { onNavigate(AppRoute.ConversationOrganize) },
+                )
+            }
+        }
+
+        item(key = "section_reliability_title") {
+            SmallTitle(stringResource(R.string.v41_section_reliability))
+        }
+        item(key = "section_reliability") {
+            SettingsGroupCard {
+                ArrowPreference(
+                    title = stringResource(R.string.v41_model_failover_title),
+                    summary = stringResource(R.string.v41_model_failover_summary),
+                    startAction = { SettingsIcon(Icons.Rounded.SwapHoriz) },
+                    onClick = { onNavigate(AppRoute.ModelFailoverSettings) },
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.v41_usage_title),
+                    summary = stringResource(R.string.v41_usage_summary),
+                    startAction = { SettingsIcon(Icons.Rounded.Paid) },
+                    onClick = { onNavigate(AppRoute.UsageSettings) },
+                )
             }
         }
 
@@ -569,6 +607,12 @@ private fun SettingsPageContent(
                     title = stringResource(R.string.route_scheduled_tasks),
                     startAction = { SettingsIcon(Icons.Rounded.Schedule) },
                     onClick = { onNavigate(AppRoute.ScheduledTasks) },
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.armor_settings_title),
+                    summary = stringResource(R.string.armor_settings_summary),
+                    startAction = { SettingsIcon(Icons.Rounded.Security) },
+                    onClick = { onNavigate(AppRoute.ArmorSettings) },
                 )
             }
         }
@@ -606,6 +650,32 @@ private fun SettingsPageContent(
                     title = stringResource(R.string.ui_linux_tool_environment_314d22),
                     startAction = { SettingsIcon(Icons.Rounded.Inventory2) },
                     onClick = { onNavigate(AppRoute.LinuxEnvironment) },
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.v41_attachment_title),
+                    summary = stringResource(R.string.v41_attachment_summary),
+                    startAction = { SettingsIcon(Icons.Rounded.AttachFile) },
+                    onClick = { onNavigate(AppRoute.AttachmentSettings) },
+                )
+            }
+        }
+
+        item(key = "section_security_title") {
+            SmallTitle(stringResource(R.string.v41_section_security))
+        }
+        item(key = "section_security") {
+            SettingsGroupCard {
+                ArrowPreference(
+                    title = stringResource(R.string.v41_security_title),
+                    summary = stringResource(R.string.v41_security_summary),
+                    startAction = { SettingsIcon(Icons.Rounded.Lock) },
+                    onClick = { onNavigate(AppRoute.SecuritySettings) },
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.v41_wake_word_title),
+                    summary = stringResource(R.string.v41_wake_word_summary),
+                    startAction = { SettingsIcon(Icons.Rounded.GraphicEq) },
+                    onClick = { onNavigate(AppRoute.WakeWordSettings) },
                 )
             }
         }
@@ -827,7 +897,7 @@ private fun PixivSearchPreference(context: Context, prefs: SharedPreferences?) {
 }
 
 @Composable
-private fun SwitchPref(
+internal fun SwitchPref(
     context: Context,
     prefs: SharedPreferences?,
     title: String,

@@ -505,16 +505,12 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
     private fun executePreparedRun(run: RuntimeRunRegistry.Run) {
         if (!runs.contains(run)) return
         val screenOnBinding = run.session.controller.register { mainHandler.post(::updateKeepScreenOn) }
-        thread(name = "agent-runtime") {
-            try {
-                executeRun(run)
-            } finally {
-                screenOnBinding.close()
-            }
-        }
+        serviceScope.launch(Dispatchers.IO) {
+            executeRun(run)
+        }.invokeOnCompletion { screenOnBinding.close() }
     }
 
-    private fun executeRun(run: RuntimeRunRegistry.Run) {
+    private suspend fun executeRun(run: RuntimeRunRegistry.Run) {
         val outcome = AgentRuntimeRunExecutor(
             context = this,
             guiControl = guiControl,

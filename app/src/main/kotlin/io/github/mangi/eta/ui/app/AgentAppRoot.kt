@@ -52,6 +52,14 @@ import io.github.mangi.eta.ui.screens.scheduled.ScheduledTasksScreen
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
 import io.github.mangi.eta.ui.screens.settings.AppearanceSettingsScreen
+import io.github.mangi.eta.ui.screens.settings.ArmorSettingsScreen
+import io.github.mangi.eta.ui.screens.settings.AttachmentSettingsScreen
+import io.github.mangi.eta.ui.screens.settings.ConversationOrganizeScreen
+import io.github.mangi.eta.ui.screens.settings.MemoryFactsScreen
+import io.github.mangi.eta.ui.screens.settings.ModelFailoverSettingsScreen
+import io.github.mangi.eta.ui.screens.settings.SecuritySettingsScreen
+import io.github.mangi.eta.ui.screens.settings.UsageSettingsScreen
+import io.github.mangi.eta.ui.screens.settings.WakeWordSettingsScreen
 import io.github.mangi.eta.ui.IncomingShareRequest
 import io.github.mangi.eta.ui.screens.settings.SettingsScreen
 import io.github.mangi.eta.ui.components.ChatImagePreviewHost
@@ -425,6 +433,17 @@ fun AgentAppRoot(
                                 state = agentState.homeState,
                                 searchMessageId = searchJump?.takeIf { it.first == agentState.conversationPaneState.selectedConversationId }?.second,
                                 onSearchJumpFinished = { searchJump = null },
+                                highlightQuery = agentState.conversationPaneState.searchQuery.takeIf { it.isNotBlank() },
+                                onQuoteMessage = { agentState.quoteMessage(it) },
+                                selectionMode = agentState.selectedMessageIds != null,
+                                selectedMessageIds = agentState.selectedMessageIds.orEmpty(),
+                                canSelectMessages = agentState.canSelectMessages,
+                                onExitMessageSelection = agentState::clearMessageSelection,
+                                onJumpToMessage = { messageId ->
+                                    agentState.conversationPaneState.selectedConversationId?.let { conversationId ->
+                                        searchJump = conversationId to messageId
+                                    }
+                                },
                                 modelPickerState = agentState.modelPickerState,
                                 isBranching = agentState.isBranchingCurrentConversation,
                                 conversationKey = agentState.conversationPaneState.selectedConversationId,
@@ -471,6 +490,10 @@ fun AgentAppRoot(
                                         is AgentHomeAction.BranchConversation ->
                                             agentState.branchConversation(action.conversationId, action.messageId)
                                         is AgentHomeAction.SelectReplyCandidate -> agentState.selectReplyCandidate(action.id, action.index)
+                                        is AgentHomeAction.QuoteMessage -> agentState.quoteMessage(action.id)
+                                        AgentHomeAction.ClearPendingQuote -> agentState.clearPendingQuote()
+                                        is AgentHomeAction.ToggleMessageSelected -> agentState.toggleMessageSelection(action.id)
+                                        is AgentHomeAction.DeleteSelectedMessages -> agentState.deleteSelectedMessages(action.ids)
                                         AgentHomeAction.OpenTools -> pushRoute(AppRoute.Tools)
                                         AgentHomeAction.OpenSkills -> pushRoute(AppRoute.Skills)
                                         AgentHomeAction.OpenPermissions -> pushRoute(AppRoute.Permissions)
@@ -754,12 +777,42 @@ fun AgentAppRoot(
                     entry<AppRoute.AppearanceSettings>(swipeDismiss = activeSwipeDismiss) {
                         AppearanceSettingsScreen(onBack = ::popRoute)
                     }
+                    entry<AppRoute.ArmorSettings>(swipeDismiss = activeSwipeDismiss) {
+                        ArmorSettingsScreen(onBack = ::popRoute)
+                    }
+                    entry<AppRoute.ModelFailoverSettings>(swipeDismiss = activeSwipeDismiss) {
+                        ModelFailoverSettingsScreen(onBack = ::popRoute)
+                    }
+                    entry<AppRoute.UsageSettings>(swipeDismiss = activeSwipeDismiss) {
+                        UsageSettingsScreen(onBack = ::popRoute)
+                    }
+                    entry<AppRoute.MemoryFacts>(swipeDismiss = activeSwipeDismiss) {
+                        MemoryFactsScreen(onBack = ::popRoute)
+                    }
+                    entry<AppRoute.ConversationOrganize>(swipeDismiss = activeSwipeDismiss) {
+                        ConversationOrganizeScreen(onBack = ::popRoute)
+                    }
+                    entry<AppRoute.SecuritySettings>(swipeDismiss = activeSwipeDismiss) {
+                        SecuritySettingsScreen(onBack = ::popRoute)
+                    }
+                    entry<AppRoute.AttachmentSettings>(swipeDismiss = activeSwipeDismiss) {
+                        AttachmentSettingsScreen(onBack = ::popRoute)
+                    }
+                    entry<AppRoute.WakeWordSettings>(swipeDismiss = activeSwipeDismiss) {
+                        WakeWordSettingsScreen(onBack = ::popRoute)
+                    }
                     entry<AppRoute.DataBackup>(swipeDismiss = activeSwipeDismiss) {
                         DataBackupScreen(
                             context = context,
                             onBack = ::popRoute,
                             onExport = agentState::exportBackup,
-                            onImport = agentState::importBackup,
+                            onImport = { stream -> agentState.importBackup(stream, null) },
+                            onExportScoped = agentState::exportBackupScoped,
+                            onImportWithPassphrase = agentState::importBackup,
+                            onExportHtml = {
+                                agentState.currentConversationId
+                                    ?.let { agentState.exportConversationHtml(it) }
+                            },
                         )
                     }
                     entry<AppRoute.Memory>(swipeDismiss = activeSwipeDismiss) {

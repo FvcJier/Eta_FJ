@@ -34,8 +34,29 @@ internal object OpenAiRequestMessages {
                     remove("_eta_message_id")
                     remove("_eta_character_profile")
                     remove("_eta_assistant_screen_context")
+                    convertVideoParts()
                 })
             }
+        }
+    }
+
+    /**
+     * Chat Completions 的视频内容块用 `video_url`，与 Eta 内部块同名不同形；
+     * 只改写视频块自身，文本与图片块的键值与顺序保持原样，不影响提示缓存前缀。
+     */
+    private fun JSONObject.convertVideoParts() {
+        val content = opt("content") as? JSONArray ?: return
+        for (index in 0 until content.length()) {
+            val part = content.optJSONObject(index) ?: continue
+            if (part.optString("type") != "video_url") continue
+            val url = part.optJSONObject("video_url")?.optString("url").orEmpty()
+            if (url.isBlank()) continue
+            content.put(
+                index,
+                JSONObject()
+                    .put("type", "video_url")
+                    .put("video_url", JSONObject().put("url", url)),
+            )
         }
     }
 

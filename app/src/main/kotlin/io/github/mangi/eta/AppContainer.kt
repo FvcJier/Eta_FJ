@@ -8,12 +8,15 @@ import io.github.mangi.eta.agent.voice.asr.SpeechOssUpload
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.safeLogType
 import io.github.mangi.eta.data.datastore.SettingsDataStore
+import io.github.mangi.eta.agent.armor.ArmorPrompt
 import io.github.mangi.eta.data.repository.AgentMemoryRepository
 import io.github.mangi.eta.data.repository.AppearanceSettingsRepository
+import io.github.mangi.eta.data.repository.ArmorRuleRepository
 import io.github.mangi.eta.data.repository.LinuxEnvironmentSettingsRepository
 import io.github.mangi.eta.data.repository.McpServerRepository
 import io.github.mangi.eta.data.repository.ProviderRepository
 import io.github.mangi.eta.data.repository.ScheduledTaskRepository
+import io.github.mangi.eta.data.repository.UsageLedgerRepository
 import io.github.mangi.eta.ui.app.PredictiveBackController
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -55,6 +58,9 @@ internal class AppContainer(
         PredictiveBackController.apply(appContext.applicationInfo, predictiveBackEnabled)
 
         agentMemoryRepository.init(appContext)
+        UsageLedgerRepository.init(appContext)
+        ArmorRuleRepository.init(appContext)
+        ArmorPrompt.init(appContext)
         providerRepository.init(appContext)
         mcpServerRepository.init(appContext)
         scheduledTaskRepository.init(appContext)

@@ -25,6 +25,10 @@ internal data class ConversationEntity(
     /** 会话最近使用的本地 Model.id；null 表示跟随默认模型。 */
     @ColumnInfo(name = "model_id") val modelId: String? = null,
     @ColumnInfo(name = "is_pinned", defaultValue = "0") val isPinned: Boolean = false,
+    /** 所属文件夹；null 表示未归类。 */
+    @ColumnInfo(name = "folder_id") val folderId: String? = null,
+    /** 归档后不进入侧栏主列表，仍可搜索与恢复。 */
+    @ColumnInfo(name = "is_archived", defaultValue = "0") val isArchived: Boolean = false,
 )
 
 internal data class ConversationMetadata(
@@ -39,6 +43,8 @@ internal data class ConversationMetadata(
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
     @ColumnInfo(name = "model_id") val modelId: String? = null,
     @ColumnInfo(name = "is_pinned") val isPinned: Boolean = false,
+    @ColumnInfo(name = "folder_id") val folderId: String? = null,
+    @ColumnInfo(name = "is_archived") val isArchived: Boolean = false,
 )
 
 /** 会话侧栏只读取定长预览，不读取上下文、角色卡与修订正文。 */
@@ -55,6 +61,8 @@ internal data class ConversationIndexRow(
     @ColumnInfo(name = "tool_name") val toolName: String?,
     @ColumnInfo(name = "has_roleplay") val hasRoleplay: Boolean,
     @ColumnInfo(name = "is_pinned") val isPinned: Boolean = false,
+    @ColumnInfo(name = "folder_id") val folderId: String? = null,
+    @ColumnInfo(name = "is_archived") val isArchived: Boolean = false,
 )
 
 internal data class ConversationIdentity(
@@ -63,6 +71,8 @@ internal data class ConversationIdentity(
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
     @ColumnInfo(name = "is_pinned") val isPinned: Boolean = false,
+    @ColumnInfo(name = "folder_id") val folderId: String? = null,
+    @ColumnInfo(name = "is_archived") val isArchived: Boolean = false,
 )
 
 internal data class ConversationMessageContent(val id: String, val content: String)
@@ -144,4 +154,8 @@ internal data class ConversationMessageEntity(
     @ColumnInfo(name = "image_count") val imageCount: Int = 0,
     @ColumnInfo(name = "tools_json") val toolsJson: String = "[]",
     @ColumnInfo(name = "sources_json", defaultValue = "'[]'") val sourcesJson: String = "[]",
+    /** 引用回复：指向被引用的消息 ID；null 表示普通消息。 */
+    @ColumnInfo(name = "quote_message_id") val quoteMessageId: String? = null,
+    /** 引用内容的短摘录，随消息一起保存，避免引用目标被删后显示空引用。 */
+    @ColumnInfo(name = "quote_excerpt", defaultValue = "''") val quoteExcerpt: String = "",
 )

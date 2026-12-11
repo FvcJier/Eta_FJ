@@ -1,5 +1,6 @@
 package io.github.mangi.eta.ui.screens.home
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
@@ -32,6 +33,14 @@ internal fun AgentHomeScreen(
     conversationKey: String?,
     searchMessageId: String? = null,
     onSearchJumpFinished: () -> Unit = {},
+    // v4.1 引用回复、多选与搜索高亮；不传时行为与 v4.0.1 一致。
+    highlightQuery: String? = null,
+    selectionMode: Boolean = false,
+    selectedMessageIds: Set<String> = emptySet(),
+    onQuoteMessage: (String) -> Unit = {},
+    canSelectMessages: Boolean = false,
+    onExitMessageSelection: () -> Unit = {},
+    onJumpToMessage: (String) -> Unit = {},
     onAction: (AgentHomeAction) -> Unit,
     isLoadingConversation: Boolean = false,
     conversationLoadFailed: Boolean = false,
@@ -41,6 +50,7 @@ internal fun AgentHomeScreen(
     topInset: Dp = 0.dp,
     modifier: Modifier = Modifier,
 ) {
+    BackHandler(enabled = selectionMode && !isDrawerOpen, onBack = onExitMessageSelection)
     // key 内保持完整分支，避免提前返回遗留无法转换为 DEX 的编译器标记。
     key(chatConversationCompositionKey(conversationKey)) {
         if (!state.isConversationLoaded) {
@@ -107,6 +117,16 @@ internal fun AgentHomeScreen(
                     onOpenBrowser = { onAction(AgentHomeAction.OpenBrowser) },
                     searchMessageId = searchMessageId,
                     onSearchJumpFinished = onSearchJumpFinished,
+                    highlightQuery = highlightQuery,
+                    selectionMode = selectionMode,
+                    selectedMessageIds = selectedMessageIds,
+                    onQuoteMessage = onQuoteMessage,
+                    onToggleMessageSelected = if (canSelectMessages) {
+                        { id -> onAction(AgentHomeAction.ToggleMessageSelected(id)) }
+                    } else null,
+                    onExitMessageSelection = onExitMessageSelection,
+                    onDeleteSelectedMessages = { ids -> onAction(AgentHomeAction.DeleteSelectedMessages(ids)) },
+                    onJumpToMessage = onJumpToMessage,
                     hasEarlierMessages = state.hasEarlierMessages,
                     messageStartIndex = state.messageStartIndex,
                     historyLoadState = historyLoadState,

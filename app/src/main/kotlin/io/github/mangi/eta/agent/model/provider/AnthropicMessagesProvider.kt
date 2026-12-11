@@ -42,6 +42,19 @@ internal object AnthropicMessagesProvider : AgentProviderClient {
         onEvent: (ProviderEvent) -> Unit
     ): ProviderResponse {
         val config = request.effectiveConfig
+        // Anthropic Messages 没有视频输入：明确拒绝并说明原因，不静默丢弃附件。
+        // 走 AgentModelFailure 的既有分类风格：不可重试，错误码可被上层直接展示。
+        if (request.videos.isNotEmpty() || request.messages.hasVideoPart()) {
+            throw AgentModelFailure(
+                code = "VIDEO_INPUT_UNSUPPORTED",
+                retryable = false,
+                message = AppStrings.get(
+                    R.string.provider_err_anthropic_video_unsupported,
+                    "Anthropic Messages 接口不支持视频输入（当前模型不支持 video 模态）；" +
+                        "请改用支持视频的模型，或让 Eta 先按时间抽帧后作为图片发送。",
+                ),
+            )
+        }
         val headers = okhttp3.Headers.Builder()
             .add("Content-Type", "application/json; charset=utf-8")
             .add("Accept", "text/event-stream")
@@ -86,6 +99,18 @@ internal object AnthropicMessagesProvider : AgentProviderClient {
         } finally {
             binding.close()
         }
+    }
+
+    /** 消息里是否带了视频内容块；Anthropic 侧没有对应协议，必须在发请求前拦下。 */
+    private fun JSONArray.hasVideoPart(): Boolean {
+        for (index in 0 until length()) {
+            val content = optJSONObject(index)?.opt("content") as? JSONArray ?: continue
+            for (part in 0 until content.length()) {
+                val type = content.optJSONObject(part)?.optString("type").orEmpty()
+                if (type == "video_url" || type == "input_video" || type == "video") return true
+            }
+        }
+        return false
     }
 
     private fun buildRequestJson(

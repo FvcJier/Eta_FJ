@@ -29,6 +29,11 @@ sealed interface AgentHomeAction {
     data class RegenerateMessage(val id: String) : AgentHomeAction
     data class BranchConversation(val conversationId: String, val messageId: String) : AgentHomeAction
     data class SelectReplyCandidate(val id: String, val index: Int) : AgentHomeAction
+    // v4.1 引用回复与消息多选。
+    data class QuoteMessage(val id: String) : AgentHomeAction
+    data object ClearPendingQuote : AgentHomeAction
+    data class ToggleMessageSelected(val id: String) : AgentHomeAction
+    data class DeleteSelectedMessages(val ids: Set<String>) : AgentHomeAction
     data object OpenTools : AgentHomeAction
     data object OpenSkills : AgentHomeAction
     data object OpenPermissions : AgentHomeAction

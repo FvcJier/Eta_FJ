@@ -19,6 +19,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,16 +40,19 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Compress
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.FormatQuote
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.runtime.Composable
@@ -85,6 +89,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -275,6 +281,7 @@ internal fun rememberActivePulse(
     return alpha
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ChatMessageItem(
     message: AgentChatMessageUi,
@@ -297,16 +304,38 @@ internal fun ChatMessageItem(
     onBranchMessage: (String) -> Unit = {},
     onSelectReplyCandidate: (String, Int) -> Unit = { _, _ -> },
     onGeneratedImageAction: ((String) -> Unit)? = null,
+    highlightQuery: String? = null,
+    selectionMode: Boolean = false,
+    isSelected: Boolean = false,
+    onQuoteMessage: (String) -> Unit = {},
+    onJumpToMessage: (String) -> Unit = {},
+    onToggleSelected: ((String) -> Unit)? = null,
 ) {
+    val onSelect = onToggleSelected?.takeIf { message is UserMessageUi || message is AgentMessageUi }
+        ?.let { toggle -> { toggle(message.id) } }
+    val itemModifier = if (selectionMode && onSelect != null) {
+        modifier
+            .background(
+                if (isSelected) MiuixTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent,
+            )
+            .toggleable(value = isSelected, role = Role.Checkbox, onValueChange = { onSelect() })
+    } else {
+        modifier
+    }
     when (message) {
         is UserMessageUi -> UserMessageBubble(
             message = message,
             assistantOverlay = assistantOverlay,
             actionsEnabled = messageActionsEnabled,
             isEditing = isEditing,
+            selectionMode = selectionMode,
+            onSelect = onSelect,
+            highlightQuery = highlightQuery,
             onEdit = { onEditMessage(message.id) },
             onDelete = { onDeleteMessage(message.id) },
-            modifier = modifier,
+            onQuote = { onQuoteMessage(message.id) },
+            onJumpToQuote = { message.quoteMessageId?.let(onJumpToMessage) },
+            modifier = itemModifier,
         )
         is AgentMessageUi -> AgentMessageBlock(
             message = message,
@@ -322,7 +351,9 @@ internal fun ChatMessageItem(
             onRegenerate = { onRegenerateMessage(message.id) },
             onEdit = { onEditMessage(message.id) },
             onSelectCandidate = { onSelectReplyCandidate(message.id, it) },
-            modifier = modifier,
+            onQuote = { onQuoteMessage(message.id) },
+            onSelect = onSelect,
+            modifier = itemModifier,
         )
         is SystemNoticeMessageUi -> if (message.code == SystemNoticeCode.ContextCompaction) {
             ContextCompactionMarker(message = message, modifier = modifier)
@@ -357,37 +388,38 @@ internal fun ChatMessageItem(
                 messageActionsEnabled = messageActionsEnabled,
                 onDelete = { onDeleteMessage(message.id) },
                 onRegenerate = { onRegenerateMessage(message.id) },
-                modifier = modifier,
+                onQuote = { onQuoteMessage(message.id) },
+                modifier = itemModifier,
             )
         }
         is ThinkingMessageUi -> ThinkingRow(
             message = message,
             retainedStreamingState = retainedStreamingState,
-            modifier = modifier,
+            modifier = itemModifier,
             compact = compact,
         )
-        is RunTraceMessageUi -> RunTraceRow(message = message, onClick = onRunTraceClick, modifier = modifier)
+        is RunTraceMessageUi -> RunTraceRow(message = message, onClick = onRunTraceClick, modifier = itemModifier)
         is ToolActivityMessageUi -> if (message.toolName == ImageGenToolCatalog.TOOL_NAME) {
             GeneratedImageMessageCard(
                 message = message,
                 assistantOverlay = assistantOverlay,
                 onEditImage = null,
                 onGeneratedImageAction = onGeneratedImageAction,
-                modifier = modifier,
+                modifier = itemModifier,
             )
         } else if (ImageSearch.isTool(message.toolName)) {
-            ImageSearchCard(message.id, listOf(message), modifier)
+            ImageSearchCard(message.id, listOf(message), itemModifier)
         } else {
             ToolActivityInline(
                 message = message,
                 onOpenBrowser = onOpenBrowser,
                 showBrowserShortcut = showBrowserShortcut,
-                modifier = modifier,
+                modifier = itemModifier,
                 compact = compact,
             )
         }
-        is ToolSummaryMessageUi -> ToolSummaryInline(message = message, modifier = modifier, compact = compact)
-        is SuggestionChipsMessageUi -> SuggestionChipsRow(message = message, onSuggestionClick = onSuggestionClick, modifier = modifier)
+        is ToolSummaryMessageUi -> ToolSummaryInline(message = message, modifier = itemModifier, compact = compact)
+        is SuggestionChipsMessageUi -> SuggestionChipsRow(message = message, onSuggestionClick = onSuggestionClick, modifier = itemModifier)
     }
 }
 
@@ -403,6 +435,11 @@ private fun UserMessageBubble(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    selectionMode: Boolean = false,
+    onSelect: (() -> Unit)? = null,
+    highlightQuery: String? = null,
+    onQuote: () -> Unit = {},
+    onJumpToQuote: () -> Unit = {},
 ) {
     @Suppress("DEPRECATION")
     val clipboardManager = LocalClipboardManager.current
@@ -427,6 +464,15 @@ private fun UserMessageBubble(
     val hasTextBubble = visiblePrompt.references.isNotEmpty() || visiblePrompt.request.isNotBlank()
     val canCopy = message.content.isNotBlank()
     val bubbleContent: @Composable () -> Unit = {
+        if (message.quoteExcerpt.isNotBlank() || message.quoteMessageId != null) {
+            MessageQuoteBlock(
+                excerpt = message.quoteExcerpt,
+                onClick = onJumpToQuote.takeIf { message.quoteMessageId != null && !selectionMode },
+                modifier = Modifier.padding(
+                    bottom = if (visiblePrompt.references.isNotEmpty() || visiblePrompt.request.isNotBlank()) 8.dp else 0.dp,
+                ),
+            )
+        }
         if (visiblePrompt.references.isNotEmpty()) {
             SentFileReferenceFlow(
                 references = visiblePrompt.references,
@@ -438,7 +484,7 @@ private fun UserMessageBubble(
         if (visiblePrompt.request.isNotBlank()) {
             SelectionContainer {
                 Text(
-                    text = visiblePrompt.request,
+                    text = rememberHighlightedText(visiblePrompt.request, highlightQuery),
                     style = MiuixTheme.textStyles.body1.copy(
                         lineHeight = 23.sp,
                         lineHeightStyle = EditorialLineHeightStyle,
@@ -496,6 +542,24 @@ private fun UserMessageBubble(
                             },
                         )
                         MessageTooltipAction(
+                            icon = Icons.Rounded.FormatQuote,
+                            label = stringResource(R.string.v41_quote_action),
+                            onClick = {
+                                tooltipState.dismiss()
+                                onQuote()
+                            },
+                        )
+                        if (onSelect != null) {
+                            MessageTooltipAction(
+                                icon = Icons.Rounded.DoneAll,
+                                label = stringResource(R.string.v41_message_select),
+                                onClick = {
+                                    tooltipState.dismiss()
+                                    onSelect()
+                                },
+                            )
+                        }
+                        MessageTooltipAction(
                             icon = Icons.Rounded.Delete,
                             label = stringResource(R.string.ui_delete_3755f5),
                             onClick = {
@@ -508,7 +572,7 @@ private fun UserMessageBubble(
             },
             state = tooltipState,
             focusable = true,
-            enableUserInput = actionsEnabled,
+            enableUserInput = actionsEnabled && !selectionMode,
         ) {
             Column(
                 horizontalAlignment = Alignment.End,
@@ -826,6 +890,96 @@ private fun MessageTooltipAction(
     }
 }
 
+/**
+ * 引用块：左侧竖线 + 摘录，可点击跳转到被引用的原消息。
+ *
+ * 摘录随消息一起保存，引用目标被删后仍能显示内容，只是不再可跳转。
+ */
+@Composable
+private fun MessageQuoteBlock(
+    excerpt: String,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MiuixTheme.colorScheme
+    val body = excerpt.ifBlank { stringResource(R.string.v41_quote_missing) }
+    Row(
+        modifier = modifier
+            .widthIn(max = 316.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(colors.primary.copy(alpha = 0.10f))
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(role = Role.Button, onClick = onClick)
+                } else {
+                    Modifier
+                },
+            )
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(2.5.dp)
+                .heightIn(min = 14.dp)
+                .clip(CircleShape)
+                .background(colors.primary.copy(alpha = 0.75f)),
+        )
+        Spacer(Modifier.width(8.dp))
+        Column(modifier = Modifier.weight(1f, fill = false)) {
+            Text(
+                text = stringResource(R.string.v41_quote_bar_label),
+                style = MiuixTheme.textStyles.footnote2,
+                color = colors.primary,
+                maxLines = 1,
+            )
+            Text(
+                text = body,
+                style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.sp),
+                color = colors.onSurfaceVariantSummary,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/**
+ * 搜索命中词高亮：大小写不敏感、全部命中段都着色。
+ *
+ * 只做纯文本高亮，不改内容本身；Markdown 渲染路径另有 StaticMarkdown，不在此处改动。
+ */
+@Composable
+private fun rememberHighlightedText(text: String, query: String?): AnnotatedString {
+    val colors = MiuixTheme.colorScheme
+    return remember(text, query, colors.primary) {
+        highlightMatches(text, query, colors.primary)
+    }
+}
+
+internal fun highlightMatches(text: String, query: String?, color: Color): AnnotatedString {
+    val needle = query?.trim().orEmpty()
+    if (needle.isEmpty() || text.isEmpty()) return AnnotatedString(text)
+    val builder = AnnotatedString.Builder(text)
+    var index = text.indexOf(needle, ignoreCase = true)
+    var guard = 0
+    while (index >= 0 && guard++ < MAX_HIGHLIGHT_MATCHES) {
+        builder.addStyle(
+            style = SpanStyle(
+                color = color,
+                fontWeight = FontWeight.SemiBold,
+                background = color.copy(alpha = 0.16f),
+            ),
+            start = index,
+            end = index + needle.length,
+        )
+        index = text.indexOf(needle, startIndex = index + needle.length, ignoreCase = true)
+    }
+    return builder.toAnnotatedString()
+}
+
+private const val MAX_HIGHLIGHT_MATCHES = 200
+
 // ── 上下文压缩：时间线中的轻量胶囊标记 ─────────────────────────────────
 
 /**
@@ -898,6 +1052,9 @@ private fun AgentMessageBlock(
     onRegenerate: () -> Unit,
     onEdit: () -> Unit = {},
     onSelectCandidate: (Int) -> Unit = {},
+    onQuote: () -> Unit = {},
+    onSelect: (() -> Unit)? = null,
+    highlightQuery: String? = null,
     modifier: Modifier = Modifier,
 ) {
     @Suppress("DEPRECATION")
@@ -972,7 +1129,7 @@ private fun AgentMessageBlock(
             message.content.isNotBlank() -> {
                 SelectionContainer {
                     Text(
-                        text = message.content,
+                        text = rememberHighlightedText(message.content, highlightQuery),
                         style = MiuixTheme.textStyles.body1.copy(
                             lineHeight = 25.sp,
                             lineHeightStyle = EditorialLineHeightStyle,
@@ -1029,6 +1186,24 @@ private fun AgentMessageBlock(
                     tint = if (copied) MiuixTheme.colorScheme.primary else null,
                 )
                 if (allowSpeech) SpeechReadAloudButton(message.id, message.content)
+                TooltipBox(text = stringResource(R.string.v41_quote_action), enabled = messageActionsEnabled) {
+                    AnswerActionButton(
+                        icon = Icons.Rounded.FormatQuote,
+                        contentDescription = stringResource(R.string.v41_quote_action),
+                        onClick = onQuote,
+                        enabled = messageActionsEnabled,
+                    )
+                }
+                if (onSelect != null) {
+                    TooltipBox(text = stringResource(R.string.v41_message_select), enabled = messageActionsEnabled) {
+                        AnswerActionButton(
+                            icon = Icons.Rounded.DoneAll,
+                            contentDescription = stringResource(R.string.v41_message_select),
+                            onClick = onSelect,
+                            enabled = messageActionsEnabled,
+                        )
+                    }
+                }
                 if (showMessageActions) {
                     if (message.characterEditable) {
                         TooltipBox(

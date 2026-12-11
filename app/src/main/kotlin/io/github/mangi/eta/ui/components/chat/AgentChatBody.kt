@@ -56,6 +56,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -82,6 +83,8 @@ import io.github.mangi.eta.agent.imagegen.ImageGenToolCatalog
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.repository.ConversationBranchBoundary
 import io.github.mangi.eta.ui.state.AgentConversationRevisionReducer
+import io.github.mangi.eta.ui.components.DialogActions
+import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import io.github.mangi.eta.ui.layout.rememberFloatingBottomBarInsets
 import io.github.mangi.eta.ui.markdown.StreamingMarkdownStateCache
 import io.github.mangi.eta.ui.model.AgentChatMessageUi
@@ -116,6 +119,8 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.glassPress
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleSurface
@@ -185,12 +190,21 @@ internal fun AgentChatBody(
     onOpenBrowser: () -> Unit,
     searchMessageId: String? = null,
     onSearchJumpFinished: () -> Unit = {},
+    // v4.1 引用回复、多选与搜索高亮。全部带默认值，不传时行为与 v4.0.1 一致。
+    highlightQuery: String? = null,
+    selectionMode: Boolean = false,
+    selectedMessageIds: Set<String> = emptySet(),
+    onQuoteMessage: (String) -> Unit = {},
+    onToggleMessageSelected: ((String) -> Unit)? = null,
+    onJumpToMessage: (String) -> Unit = {},
     hasEarlierMessages: Boolean = false,
     messageStartIndex: Int = 0,
     historyLoadState: ConversationHistoryLoadState = ConversationHistoryLoadState.Idle,
     onLoadEarlierMessages: () -> Unit = {},
     onHistoryViewportChanged: (Boolean) -> Unit = {},
     isDrawerOpen: Boolean = false,
+    onExitMessageSelection: () -> Unit = {},
+    onDeleteSelectedMessages: (Set<String>) -> Unit = {},
     topInset: Dp = 0.dp,
     modifier: Modifier = Modifier,
 ) {
@@ -235,6 +249,7 @@ internal fun AgentChatBody(
         }
     }
     var sentFromKeyboard by remember { mutableStateOf(false) }
+    LaunchedEffect(selectionMode) { if (selectionMode) keyboard?.hide() }
     var keepBottomAnchored by rememberSaveable { mutableStateOf(true) }
 
     LaunchedEffect(isStreaming) {
@@ -317,6 +332,14 @@ internal fun AgentChatBody(
             currentBrowserMessageId = currentBrowserMessageId,
             searchMessageId = searchMessageId,
             onSearchJumpFinished = onSearchJumpFinished,
+            highlightQuery = highlightQuery,
+            selectionMode = selectionMode,
+            selectedMessageIds = selectedMessageIds,
+            onQuoteMessage = onQuoteMessage,
+            onToggleMessageSelected = onToggleMessageSelected,
+            onExitMessageSelection = onExitMessageSelection,
+            onDeleteSelectedMessages = onDeleteSelectedMessages,
+            onJumpToMessage = onJumpToMessage,
             hasEarlierMessages = hasEarlierMessages,
             messageStartIndex = messageStartIndex,
             historyLoadState = historyLoadState,
@@ -324,6 +347,56 @@ internal fun AgentChatBody(
             onHistoryViewportChanged = onHistoryViewportChanged,
             topInset = topInset,
             modifier = modifier,
+        )
+    }
+}
+
+@Composable
+private fun MessageSelectionBar(
+    selectedIds: Set<String>,
+    onExit: () -> Unit,
+    onDelete: (Set<String>) -> Unit,
+) {
+    var pendingDelete by remember(selectedIds) { mutableStateOf(false) }
+    val colors = MiuixTheme.colorScheme
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .background(colors.surface)
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.v41_message_selected, selectedIds.size),
+            modifier = Modifier.weight(1f),
+            style = MiuixTheme.textStyles.body2,
+        )
+        TextButton(
+            text = stringResource(R.string.v41_organize_batch_done),
+            onClick = onExit,
+        )
+        TextButton(
+            text = stringResource(R.string.action_delete),
+            enabled = selectedIds.isNotEmpty(),
+            onClick = { pendingDelete = true },
+        )
+    }
+    GlassDialog(
+        show = pendingDelete,
+        backdrop = currentGlassOverlayBackdrop(),
+        title = stringResource(R.string.v41_message_delete_title),
+        summary = stringResource(R.string.v41_message_delete_summary, selectedIds.size),
+        onDismissRequest = { pendingDelete = false },
+    ) {
+        DialogActions(
+            confirmText = stringResource(R.string.action_delete),
+            destructive = true,
+            onCancel = { pendingDelete = false },
+            onConfirm = {
+                pendingDelete = false
+                onDelete(selectedIds)
+            },
         )
     }
 }
@@ -382,6 +455,14 @@ private fun AgentChatScaffold(
     currentBrowserMessageId: String?,
     searchMessageId: String? = null,
     onSearchJumpFinished: () -> Unit = {},
+    highlightQuery: String? = null,
+    selectionMode: Boolean = false,
+    selectedMessageIds: Set<String> = emptySet(),
+    onQuoteMessage: (String) -> Unit = {},
+    onToggleMessageSelected: ((String) -> Unit)? = null,
+    onExitMessageSelection: () -> Unit,
+    onDeleteSelectedMessages: (Set<String>) -> Unit,
+    onJumpToMessage: (String) -> Unit = {},
     hasEarlierMessages: Boolean,
     messageStartIndex: Int,
     historyLoadState: ConversationHistoryLoadState,
@@ -390,6 +471,7 @@ private fun AgentChatScaffold(
     topInset: Dp,
     modifier: Modifier = Modifier,
 ) {
+    val composerState = rememberSaveableStateHolder()
     val chatBackdrop = rememberGlassBackdrop()
 
     Scaffold(
@@ -402,40 +484,50 @@ private fun AgentChatScaffold(
             bottom = 0.dp,
         ),
         bottomBar = {
-            AgentChatBottomBar(
-                input = input,
-                imeAvoidanceEnabled = !isDrawerOpen,
-                isCompacting = isCompacting,
-                contextUsage = contextUsage,
-                showContextUsage = hasMessages,
-                isStreaming = isStreaming,
-                reasoningEffort = reasoningEffort,
-                availableReasoningEfforts = availableReasoningEfforts,
-                pendingImages = pendingImages,
-                pendingFileReferences = pendingFileReferences,
-                queuedMessages = queuedMessages,
-                inputSyncVersion = inputSyncVersion,
-                focusInputOnSync = focusInputOnSync,
-                messageEdit = messageEdit,
-                glassBackdrop = chatBackdrop,
-                onSubmit = onSubmit,
-                onInterruptAndSubmit = onInterruptAndSubmit,
-                onSteerQueuedMessage = onSteerQueuedMessage,
-                onRecallQueuedMessage = onRecallQueuedMessage,
-                onRemoveQueuedMessage = onRemoveQueuedMessage,
-                onReasoningEffortChange = onReasoningEffortChange,
-                onCompactContext = onCompactContext,
-                canCompactContext = canCompactContext,
-                onStop = onStop,
-                onAttachImage = onAttachImage,
-                onMoveImage = onMoveImage,
-                onRemoveImage = onRemoveImage,
-                onAttachFiles = onAttachFiles,
-                onAttachFolder = onAttachFolder,
-                onAttachFilePath = onAttachFilePath,
-                onRemoveFileReference = onRemoveFileReference,
-                onCancelMessageEdit = onCancelMessageEdit,
-            )
+            if (selectionMode) {
+                MessageSelectionBar(
+                    selectedIds = selectedMessageIds,
+                    onExit = onExitMessageSelection,
+                    onDelete = onDeleteSelectedMessages,
+                )
+            } else {
+                composerState.SaveableStateProvider("chat-composer") {
+                    AgentChatBottomBar(
+                        input = input,
+                        imeAvoidanceEnabled = !isDrawerOpen,
+                        isCompacting = isCompacting,
+                        contextUsage = contextUsage,
+                        showContextUsage = hasMessages,
+                        isStreaming = isStreaming,
+                        reasoningEffort = reasoningEffort,
+                        availableReasoningEfforts = availableReasoningEfforts,
+                        pendingImages = pendingImages,
+                        pendingFileReferences = pendingFileReferences,
+                        queuedMessages = queuedMessages,
+                        inputSyncVersion = inputSyncVersion,
+                        focusInputOnSync = focusInputOnSync,
+                        messageEdit = messageEdit,
+                        glassBackdrop = chatBackdrop,
+                        onSubmit = onSubmit,
+                        onInterruptAndSubmit = onInterruptAndSubmit,
+                        onSteerQueuedMessage = onSteerQueuedMessage,
+                        onRecallQueuedMessage = onRecallQueuedMessage,
+                        onRemoveQueuedMessage = onRemoveQueuedMessage,
+                        onReasoningEffortChange = onReasoningEffortChange,
+                        onCompactContext = onCompactContext,
+                        canCompactContext = canCompactContext,
+                        onStop = onStop,
+                        onAttachImage = onAttachImage,
+                        onMoveImage = onMoveImage,
+                        onRemoveImage = onRemoveImage,
+                        onAttachFiles = onAttachFiles,
+                        onAttachFolder = onAttachFolder,
+                        onAttachFilePath = onAttachFilePath,
+                        onRemoveFileReference = onRemoveFileReference,
+                        onCancelMessageEdit = onCancelMessageEdit,
+                    )
+                }
+            }
         },
     ) { innerPadding ->
         val bottomPadding = innerPadding.calculateBottomPadding()
@@ -475,6 +567,12 @@ private fun AgentChatScaffold(
                     currentBrowserMessageId = currentBrowserMessageId,
                     searchMessageId = searchMessageId,
                     onSearchJumpFinished = onSearchJumpFinished,
+                    highlightQuery = highlightQuery,
+                    selectionMode = selectionMode,
+                    selectedMessageIds = selectedMessageIds,
+                    onQuoteMessage = onQuoteMessage,
+                    onToggleMessageSelected = onToggleMessageSelected,
+                    onJumpToMessage = onJumpToMessage,
                     hasEarlierMessages = hasEarlierMessages,
                     messageStartIndex = messageStartIndex,
                     historyLoadState = historyLoadState,
@@ -512,6 +610,12 @@ internal fun AgentConversationMessages(
     currentBrowserMessageId: String? = null,
     searchMessageId: String? = null,
     onSearchJumpFinished: () -> Unit = {},
+    highlightQuery: String? = null,
+    selectionMode: Boolean = false,
+    selectedMessageIds: Set<String> = emptySet(),
+    onQuoteMessage: (String) -> Unit = {},
+    onToggleMessageSelected: ((String) -> Unit)? = null,
+    onJumpToMessage: (String) -> Unit = {},
     hasEarlierMessages: Boolean = false,
     messageStartIndex: Int = 0,
     historyLoadState: ConversationHistoryLoadState = ConversationHistoryLoadState.Idle,
@@ -872,8 +976,8 @@ internal fun AgentConversationMessages(
                                 showBrowserShortcut = message is ToolActivityMessageUi &&
                                     message.toolName == "browser_use" &&
                                     message.id == currentBrowserMessageId,
-                                showCopyAction = message !is AgentMessageUi ||
-                                    message.characterEditable || message.id in finalResultMessageIds,
+                                showCopyAction = !selectionMode && (message !is AgentMessageUi ||
+                                    message.characterEditable || message.id in finalResultMessageIds),
                                 showMessageActions = !assistantOverlay && (
                                     message.id in finalResultMessageIds ||
                                         (message is AgentMessageUi && message.characterEditable)
@@ -886,9 +990,15 @@ internal fun AgentConversationMessages(
                                 onDeleteMessage = onDeleteMessage,
                                 onRegenerateMessage = onRegenerateMessage,
                                 onSelectReplyCandidate = onSelectReplyCandidate,
-                                onGeneratedImageAction = if (!assistantOverlay && !isStreaming && editTargetMessageId == null) {
+                                onGeneratedImageAction = if (!selectionMode && !assistantOverlay && !isStreaming && editTargetMessageId == null) {
                                     onGeneratedImageAction
                                 } else null,
+                                highlightQuery = highlightQuery,
+                                selectionMode = selectionMode,
+                                isSelected = message.id in selectedMessageIds,
+                                onQuoteMessage = onQuoteMessage,
+                                onJumpToMessage = onJumpToMessage,
+                                onToggleSelected = onToggleMessageSelected,
                                 modifier = resultModifier,
                             )
                         }

@@ -3,9 +3,11 @@ package io.github.mangi.eta.agent.runtime
 import android.content.Context
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.accessibility.AgentAccessibilityKeeper
+import io.github.mangi.eta.agent.armor.ArmorPrompt
 import io.github.mangi.eta.agent.browser.BrowserSessionRegistry
 import io.github.mangi.eta.agent.model.AgentConversationCodec
 import io.github.mangi.eta.agent.model.catalog.AgentConversationToolCatalog
+import io.github.mangi.eta.agent.model.failover.ModelFailoverChain
 import io.github.mangi.eta.agent.tool.chat.ConversationHistoryTool
 import io.github.mangi.eta.data.db.EtaDatabase
 import io.github.mangi.eta.agent.model.provider.AgentModelClient
@@ -19,6 +21,8 @@ import io.github.mangi.eta.agent.imagegen.ImageGenToolExecutor
 import io.github.mangi.eta.agent.memory.AgentMemoryContext
 import io.github.mangi.eta.agent.memory.AgentMemoryContextBuilder
 import io.github.mangi.eta.agent.memory.ConversationMemoryPins
+import io.github.mangi.eta.agent.memory.MemoryFactExtractor
+import io.github.mangi.eta.agent.memory.MemoryFactIngest
 import io.github.mangi.eta.agent.roleplay.CharacterMemoryTools
 import io.github.mangi.eta.agent.roleplay.RoleplayRunContext
 import io.github.mangi.eta.agent.scheduler.ScheduledTaskRunContext
@@ -45,9 +49,21 @@ import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.AppStrings
 import io.github.mangi.eta.core.safeLogType
 import io.github.mangi.eta.data.repository.AgentMemoryRepository
+import io.github.mangi.eta.data.repository.MemoryFactRepository
+import io.github.mangi.eta.data.repository.UsageLedgerRepository
+import io.github.mangi.eta.data.repository.UsageRecord
+import io.github.mangi.eta.data.repository.ArmorRuleRepository
 import io.github.mangi.eta.data.repository.ImageGenSettingsRepository
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import io.github.mangi.eta.agent.runtime.archive.AgentExternalArchivePayload
@@ -60,7 +76,7 @@ import io.github.mangi.eta.agent.runtime.ipc.AgentRuntimeWire
 import io.github.mangi.eta.agent.runtime.ipc.AgentUiHandoffPayload
 
 /**
- * 单次 Runtime run 的阻塞执行器。
+ * 单次 Runtime run 的执行器。
  *
  * 它只拥有模型、工具和终态提交，不持有 Service、Messenger、Compose 或 WindowManager 状态。
  * 所有外部副作用都通过窄回调交回宿主。
@@ -87,10 +103,10 @@ internal class AgentRuntimeRunExecutor(
 
     private val appContext = context.applicationContext
 
-    fun execute(
+    suspend fun execute(
         session: AgentRuntimeSession,
         request: AgentRuntimeWire.RunRequest,
-    ): Outcome {
+    ): Outcome = coroutineScope {
         val runController = session.controller
         val archivedEvents = AgentRunArchiveStore.createEventBuffer(request.handoff)
         var entrySurfaceGuard: EntrySurfaceGuard? = null
@@ -105,6 +121,22 @@ internal class AgentRuntimeRunExecutor(
 
         // 失败清理需要在 try 外拿到会话 id。
         var memoryConversationId: String? = null
+        val isChat = request.operation == AgentRuntimeWire.OP_CHAT
+        val usageQueue = if (isChat) Channel<UsageRecord>(Channel.UNLIMITED) else null
+        val usageWriter = usageQueue?.let { queue ->
+            launch(start = CoroutineStart.UNDISPATCHED) {
+                // 已完成的请求仍会计费，即使用户在后续轮次取消运行。
+                withContext(Dispatchers.IO + NonCancellable) {
+                    for (record in queue) {
+                        runCatching { UsageLedgerRepository.record(record) }.onFailure { throwable ->
+                            AndroidAgentLogger.warnThrottled("usage_ledger_record_failed") {
+                                "Usage ledger record failed: type=${throwable.safeLogType()}"
+                            }
+                        }
+                    }
+                }
+            }
+        }
         val result = try {
             val contextWindow = request.config.knownContextWindow
             checkpointRecorder = AgentRunCheckpointRecorder.create(appContext, request)
@@ -165,10 +197,18 @@ internal class AgentRuntimeRunExecutor(
             }
             val memoryContext = if (memoryEnabled) {
                 runCatching {
+                    // 结构化事实与 MEMORY.md 一起按会话固定；指纹不变就复用旧块，
+                    // 因此事实注入在一次 run 内只算一次，不会让系统提示抖动击穿缓存。
+                    val activeFacts = runBlocking {
+                        runCatching { MemoryFactRepository.active(context = appContext) }
+                            .getOrDefault(emptyList())
+                    }
                     ConversationMemoryPins.contextFor(
                         conversationId = conversationId,
                         snapshot = AgentMemoryRepository.snapshot(),
                         contextWindow = request.config.contextWindow,
+                        facts = activeFacts,
+                        maxFacts = Prefs.memoryMaxInject(),
                     )
                 }.getOrElse { throwable ->
                     AndroidAgentLogger.warnThrottled("agent_memory_context_failed") {
@@ -178,6 +218,12 @@ internal class AgentRuntimeRunExecutor(
                 }
             } else {
                 AgentMemoryContext.DISABLED
+            }
+            // 破甲层：会话级运行配置，一次 run 内只构造一次，保证系统提示前缀稳定。
+            val armorContext = if (Prefs.isEnabled(Prefs.Keys.AGENT_ARMOR_ENABLED)) {
+                ArmorPrompt.build(ArmorRuleRepository.read())
+            } else {
+                ""
             }
             if (request.config.terminalTools || request.config.deviceDirectTools) {
                 // 启动探测由 App 拥有；模型首轮等待其结果，并在历史曾授权但临时未就绪时自动复检。
@@ -443,6 +489,29 @@ internal class AgentRuntimeRunExecutor(
                     }
                 }
             }
+            // 预算闸门：必须在发出网络请求之前判定，已经发出去的请求再拦截毫无意义。
+            // 只对真实对话生效；压缩/改写/标题这类内部请求不该被用户预算拦住。
+            if (isChat) {
+                val reason = try {
+                    UsageLedgerRepository.checkBudgetOrBlockReason()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    AndroidAgentLogger.warnThrottled("usage_budget_check_failed") {
+                        "Usage budget check failed: type=${failure.safeLogType()}"
+                    }
+                    null
+                }
+                if (reason != null) throw IllegalStateException(reason)
+            }
+            val failoverCandidates = if (isChat && Prefs.isEnabled(Prefs.Keys.AGENT_FAILOVER_ENABLED)) {
+                ModelFailoverChain.resolve(ModelFailoverChain.candidateIds(Prefs.failoverChain()))
+                    .filterNot { it.config.model == request.config.model }
+                    .distinctBy { it.config.model }
+            } else {
+                emptyList()
+            }
+            runController.throwIfCancelled()
             val completedResponse = if (request.operation == AgentRuntimeWire.OP_IMAGE_GEN) {
                 val action = requireNotNull(request.imageGenAction)
                 executeImageAction(request.runId, action, imageGenToolExecutor) { event ->
@@ -474,6 +543,7 @@ internal class AgentRuntimeRunExecutor(
                 capabilitiesProvider = { AgentToolCapabilities.capture(appContext) },
                 prompt = request.prompt,
                 assistantScreenContext = request.assistantScreenContext,
+                armorContext = armorContext,
                 extraSystemContext = scheduledRunContext?.buildSystemGuidance().orEmpty(),
                 toolFilter = scheduledToolFilter,
                 toolExecutor = runToolExecutor,
@@ -484,6 +554,17 @@ internal class AgentRuntimeRunExecutor(
                 memoryContext = memoryContext,
                 additionalTools = runTools,
                 executionContext = executor.terminalExecutionContext,
+                failoverCandidates = failoverCandidates,
+                failoverStatusCodes = if (failoverCandidates.isEmpty()) emptySet() else Prefs.failoverStatusCodes(),
+                onRoundUsage = { activeConfig, usage ->
+                    usageQueue?.trySend(UsageRecord.from(
+                        providerId = activeConfig.providerId,
+                        modelId = activeConfig.model,
+                        usage = usage,
+                        conversationId = conversationId,
+                        createdAt = System.currentTimeMillis(),
+                    ))
+                },
             ) { event ->
                 timing.accept(event)
                 acceptEvent(
@@ -495,6 +576,37 @@ internal class AgentRuntimeRunExecutor(
                 )
             }
             response = completedResponse
+            // 轮末抽取候选事实：只读本轮用户输入，助手措辞不算用户事实。
+            // 失败不影响本轮结果，也不重新生成系统提示——事实库改动由 ConversationMemoryPins 的指纹在下轮生效。
+            if (Prefs.isEnabled(Prefs.Keys.AGENT_MEMORY_EXTRACT_ENABLED) &&
+                request.operation == AgentRuntimeWire.OP_CHAT &&
+                !runController.isCancelled
+            ) {
+                runCatching {
+                    val candidates = runBlocking {
+                        MemoryFactExtractor().extract(
+                            userPrompt = request.prompt,
+                            assistantReply = completedResponse.content,
+                            conversationModelId = request.config.model,
+                        )
+                    }
+                    if (candidates.isNotEmpty()) {
+                        runBlocking {
+                            MemoryFactIngest.ingest(
+                                candidates = candidates,
+                                conversationId = conversationId,
+                                context = appContext,
+                            )
+                        }
+                    }
+                }.onFailure { throwable ->
+                    if (throwable !is java.util.concurrent.CancellationException) {
+                        AndroidAgentLogger.warnThrottled("agent_memory_extract_failed") {
+                            "Memory fact extraction failed: type=${throwable.safeLogType()}"
+                        }
+                    }
+                }
+            }
             AgentRuntimeWire.RunResult(
                 runId = request.runId,
                 ok = true,
@@ -508,7 +620,7 @@ internal class AgentRuntimeRunExecutor(
         } catch (throwable: Throwable) {
             // 失败时历史是否完整落盘不确定，放弃固定的记忆快照；记忆未变时重新注入的内容逐字节相同。
             ConversationMemoryPins.forget(memoryConversationId)
-            cancelled = runController.isCancelled || throwable is AgentRunCancelledException
+            cancelled = runController.isCancelled || throwable is AgentRunCancelledException || throwable is CancellationException
             val modelFailure = throwable as? AgentModelExecutionException
             val message = if (cancelled) {
                 AppStrings.get(R.string.runtime_err_stopped, "已停止")
@@ -553,6 +665,9 @@ internal class AgentRuntimeRunExecutor(
                 rewriteTargetMessageId = request.rewriteTargetMessageId,
             )
         } finally {
+            usageQueue?.close()
+            // 向宿主发布终态前写完本次用量，后续运行的预算检查才能读到最新数据。
+            if (usageWriter != null) withContext(NonCancellable) { usageWriter.join() }
             runCatching { toolsBinding?.close() }
             runCatching { toolExecutor?.close() }
             runCatching { guiRun?.close() }
@@ -568,7 +683,7 @@ internal class AgentRuntimeRunExecutor(
                         "type=${throwable.safeLogType()}"
                 )
             }
-            return Outcome(
+            return@coroutineScope Outcome(
                 result = result,
                 entrySurfaceGuard = entrySurfaceGuard,
                 shouldUpdateHost = true,
@@ -596,7 +711,7 @@ internal class AgentRuntimeRunExecutor(
                     )
                 }
         }
-        return Outcome(
+        Outcome(
             result = result,
             entrySurfaceGuard = entrySurfaceGuard,
             completedRequest = completedRequest.takeIf { committed },

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v4.1 備份與匯出：口令、選擇性匯出、HTML 匯出。鍵名與各語言版本一致。 -->
+    <string name="backup_err_passphrase_required">該備份已加密，請輸入口令</string>
+    <string name="backup_err_wrong_passphrase">口令錯誤，無法解密該備份</string>
+    <string name="backup_err_corrupted">備份檔案已損毀，無法解密</string>
+    <string name="backup_err_unsupported_crypto_version">不支援的加密備份版本：%1$d</string>
+    <string name="backup_err_unknown_scope">備份包含未知的匯出範圍：%1$s</string>
+    <string name="backup_err_invalid_folder_id">備份中的資料夾 ID 無效</string>
+    <string name="backup_err_invalid_tag_id">備份中的標籤 ID 無效</string>
+    <string name="backup_err_invalid_tag_link">備份中的標籤關聯缺少所屬對話或標籤</string>
+    <string name="backup_err_invalid_memory_fact">備份中的記憶事實存在無效記錄</string>
+    <string name="backup_err_invalid_usage_entry">備份中的花費記錄存在無效記錄</string>
+
+    <string name="v41_backup_passphrase_title">加密</string>
+    <string name="v41_backup_passphrase_summary">設定口令後整份備份都會被加密。不設口令時仍是明文 JSON，檔案裡照樣帶著 API Key。</string>
+    <string name="v41_backup_passphrase_hint">口令（留空則不加密）</string>
+    <string name="v41_backup_passphrase_confirm_hint">確認口令</string>
+    <string name="v41_backup_passphrase_mismatch">兩次輸入的口令不一致</string>
+    <string name="v41_backup_passphrase_required">匯入該備份需要輸入口令</string>
+    <string name="v41_backup_passphrase_wrong">口令錯誤，請核對後重試。</string>
+    <string name="v41_backup_passphrase_too_short">口令至少 8 個字元</string>
+
+    <string name="v41_backup_scope_title">匯出範圍</string>
+    <string name="v41_backup_scope_summary">只寫入勾選的部分。匯入時未勾選的部分維持裝置現狀不變。</string>
+    <string name="v41_backup_scope_all">全部</string>
+    <string name="v41_backup_scope_conversations">對話與資料夾</string>
+    <string name="v41_backup_scope_providers">服務商與模型</string>
+    <string name="v41_backup_scope_characters">角色與人設</string>
+    <string name="v41_backup_scope_skills">技能</string>
+    <string name="v41_backup_scope_mcp">MCP 伺服器</string>
+    <string name="v41_backup_scope_scheduled">排程任務</string>
+    <string name="v41_backup_scope_memory">MEMORY.md 與記憶事實</string>
+    <string name="v41_backup_scope_usage">花費帳本與單價</string>
+    <string name="v41_backup_scope_empty">至少勾選一項</string>
+
+    <string name="v41_backup_encrypted_badge">該備份已加密</string>
+    <string name="v41_backup_encrypted_summary">請輸入匯出時設定的口令。</string>
+    <string name="v41_backup_import_scope_summary">只替換備份裡帶有的部分，操作無法復原。</string>
+
+    <string name="v41_backup_html_title">匯出目前對話為 HTML</string>
+    <string name="v41_backup_html_summary">自包含頁面，樣式內嵌，圖片內嵌</string>
+    <string name="v41_backup_html_failed">HTML 匯出失敗</string>
+    <string name="v41_backup_html_exported">已匯出為 HTML</string>
+    <string name="v41_backup_html_no_conversation">請先開啟一個對話</string>
+    <string name="v41_backup_html_exported_at">匯出於 %1$s</string>
+    <string name="v41_backup_html_references">使用者提到的檔案</string>
+    <string name="v41_backup_html_sources">來源</string>
+</resources>

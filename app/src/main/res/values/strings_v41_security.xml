@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v4.1 安全：应用锁与外发域名确认。键名与 zh-Hans / zh-Hant 保持一致。 -->
+    <string name="v41_security_lock_group">App lock</string>
+    <string name="v41_security_lock_enabled_title">App lock</string>
+    <string name="v41_security_lock_enabled_summary">Require the device PIN, pattern or password before Eta opens again</string>
+    <string name="v41_security_lock_grace_title">Grace period</string>
+    <string name="v41_security_lock_grace_immediate">Immediately</string>
+    <string name="v41_security_lock_grace_15s">15 seconds</string>
+    <string name="v41_security_lock_grace_30s">30 seconds</string>
+    <string name="v41_security_lock_grace_60s">1 minute</string>
+    <string name="v41_security_lock_grace_300s">5 minutes</string>
+    <string name="v41_security_lock_status_title">Lock status</string>
+    <string name="v41_security_lock_status_locked">Locked</string>
+    <string name="v41_security_lock_status_unlocked">Unlocked</string>
+    <string name="v41_security_lock_status_disabled">Off</string>
+    <string name="v41_security_lock_status_no_credential">No screen lock on this device</string>
+    <string name="v41_security_lock_status_no_credential_summary">Set a PIN, pattern or password in system settings, then turn the app lock on</string>
+    <string name="v41_security_lock_now">Lock now</string>
+    <string name="v41_security_lock_prompt_title">Unlock Eta</string>
+    <string name="v41_security_lock_prompt_description">Confirm your device credential to continue</string>
+    <string name="v41_security_lock_no_credential">This device has no screen lock, so Eta cannot verify you. Set a PIN, pattern or password first, or turn the app lock off.</string>
+    <string name="v41_security_lock_retry">Unlock</string>
+    <string name="v41_security_lock_disable">Turn off app lock</string>
+    <string name="v41_security_lock_exit">Leave Eta</string>
+    <string name="v41_security_lock_secure_note">While locked, Eta hides its windows from the recents list and from screenshots.</string>
+
+    <string name="v41_security_egress_group">Outbound confirmation</string>
+    <string name="v41_security_egress_enabled_title">Confirm outbound domains</string>
+    <string name="v41_security_egress_enabled_summary">Ask before sending anything to a domain that is not on the allowlist</string>
+    <string name="v41_security_egress_allowlist_title">Allowed domains</string>
+    <string name="v41_security_egress_allowlist_label">One domain per line</string>
+    <string name="v41_security_egress_allowlist_placeholder">api.example.com\n*.example.org</string>
+    <string name="v41_security_egress_allowlist_empty">No custom domain yet. Built-in providers and your own endpoints are always allowed.</string>
+    <string name="v41_security_egress_allowlist_hint">Accepts a host, a full URL, host:port or *.example.com. Subdomains of an allowed domain are covered.</string>
+    <string name="v41_security_egress_preset_title">Always allowed</string>
+    <string name="v41_security_egress_preset_summary">%1$d built-in and configured endpoints</string>
+    <string name="v41_security_egress_save">Save allowlist</string>
+    <string name="v41_security_egress_saved">Allowlist saved</string>
+    <string name="v41_security_egress_save_failed">Could not save the allowlist</string>
+    <string name="v41_security_egress_confirm_title">Send to this domain?</string>
+    <string name="v41_security_egress_allow_once">Allow once</string>
+    <string name="v41_security_egress_deny">Deny</string>
+    <string name="v41_security_egress_remember">Remember this domain</string>
+    <string name="v41_security_egress_pending_title">Pending confirmations</string>
+    <string name="v41_security_egress_pending_summary">%1$d request waiting</string>
+    <string name="v41_security_egress_reason_not_allowlisted">The domain is not on the allowlist</string>
+    <string name="v41_security_egress_reason_scheme">The address uses a protocol outside http, https, ws and wss</string>
+    <string name="v41_security_egress_reason_unparseable">The address could not be parsed</string>
+    <string name="v41_security_egress_purpose_model">Model request</string>
+    <string name="v41_security_egress_purpose_mcp">MCP server</string>
+    <string name="v41_security_egress_purpose_web">Web tool</string>
+    <string name="v41_security_egress_purpose_image">Image search</string>
+    <string name="v41_security_egress_purpose_other">Other outbound request</string>
+    <string name="v41_security_egress_note">The allowlist and every confirmation stay on this device and are never written to logs.</string>
+
+    <string name="v41_security_entry_group">Home screen entry points</string>
+    <string name="v41_security_entry_shortcuts_title">Long-press shortcuts</string>
+    <string name="v41_security_entry_shortcuts_summary">New conversation, continue the last one, or a voice note</string>
+    <string name="v41_security_entry_tile_title">Quick settings tile</string>
+    <string name="v41_security_entry_tile_summary">Add the Eta tile from the quick settings edit panel</string>
+    <string name="v41_security_entry_widget_title">Recent conversations widget</string>
+    <string name="v41_security_entry_widget_summary">Shows recent conversations with a new conversation button</string>
+    <string name="v41_security_entry_no_provider">No model provider configured yet</string>
+    <string name="v41_security_entry_no_provider_summary">Add an API key first, then the entry points can start a conversation</string>
+    <string name="v41_security_entry_empty">No conversation yet</string>
+
+    <string name="v41_security_shortcut_new_short">New chat</string>
+    <string name="v41_security_shortcut_new_long">New conversation in Eta</string>
+    <string name="v41_security_shortcut_continue_short">Continue</string>
+    <string name="v41_security_shortcut_continue_long">Continue the last conversation</string>
+    <string name="v41_security_shortcut_voice_short">Voice note</string>
+    <string name="v41_security_shortcut_voice_long">Start a voice note</string>
+</resources>

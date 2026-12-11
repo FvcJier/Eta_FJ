@@ -25,6 +25,7 @@ internal class AgentContextSummarizer(
     private val mainTools: JSONArray? = null,
     private val mainSessionId: String? = null,
     private val hasProtectedUser: Boolean = false,
+    private val hasPinnedConclusions: Boolean = false,
 ) {
     data class SummaryResult(
         val summary: String,
@@ -158,6 +159,8 @@ internal class AgentContextSummarizer(
             } else "") +
             "保留有效旧摘要，删除重复和失效尝试，不能把尝试当成功或编造事实。" +
             "在摘要末尾附带简明「关键实体与线索」清单（关键路径、包名/控件/ID、具体数值、错误码、用户约束），便于后续检索原文。" +
+            LayeredCompaction.LAYERED_INSTRUCTIONS +
+            (if (hasPinnedConclusions) "本轮已有结论被钉住并将在摘要后原样回填，不要重复生成这些结论。" else "") +
             "只输出摘要正文，不超过 $MAX_SUMMARY_CHARS 字符。"
 
     private fun buildIsolatedMessages(

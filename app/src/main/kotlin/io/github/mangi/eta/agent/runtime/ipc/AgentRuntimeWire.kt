@@ -778,6 +778,8 @@ internal object AgentRuntimeWire {
                 putInt("max_attempts", event.maxAttempts)
                 putInt("delay_ms", event.delayMs)
                 putString("reason_code", event.reasonCode)
+                putString("origin", event.origin)
+                if (event.modelName.isNotBlank()) putString("model_name", event.modelName)
             }
 
             is AgentEvent.ProviderRequestStarted -> {
@@ -961,6 +963,9 @@ internal object AgentRuntimeWire {
             maxAttempts = bundle.getInt("max_attempts", 3),
             delayMs = bundle.getInt("delay_ms", 2_000),
             reasonCode = bundle.getString("reason_code").orEmpty(),
+            // 旧归档事件流没有该字段；缺默认值会让历史会话回放时拿到 null。
+            origin = bundle.getString("origin") ?: AgentEvent.ModelRetryScheduled.ORIGIN_NETWORK,
+            modelName = bundle.getString("model_name").orEmpty(),
         )
 
         "provider_request_started" -> AgentEvent.ProviderRequestStarted(

@@ -10,8 +10,15 @@ import io.github.mangi.eta.agent.device.AgentFileReferenceGateway
 import io.github.mangi.eta.agent.media.AgentImageCodec
 import io.github.mangi.eta.agent.model.AgentFileReference
 import io.github.mangi.eta.agent.model.AgentFileReferenceKind
-import io.github.mangi.eta.agent.model.AgentFileReferencePolicy
+import io.github.mangi.eta.agent.model.isVideoPath
 import io.github.mangi.eta.agent.runtime.AgentConversationIdentity
+import io.github.mangi.eta.agent.tool.AttachmentDigestStore
+import io.github.mangi.eta.agent.tool.AttachmentParser
+import io.github.mangi.eta.agent.tool.AttachmentVideoStore
+import io.github.mangi.eta.agent.tool.VideoFrameSampler
+import io.github.mangi.eta.config.Prefs
+import io.github.mangi.eta.data.datastore.SettingsDataStore
+import io.github.mangi.eta.data.repository.ProviderRepository
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.ui.IncomingShareRequest
 import io.github.mangi.eta.ui.model.AgentChatHomeUiState
@@ -29,6 +36,11 @@ import kotlinx.coroutines.withContext
 /**
  * 负责聊天输入的图片、文件、目录、绝对路径附件暂存与外部系统分享接收（IncomingShareRequest），
  * 通过会话所有权版本号防止异步解析完成时写入到已切换的新会话中。
+ *
+ * v4.1 追加两条链路：
+ * - 视频附件：模型支持视频输入时按服务商协议上传，否则本地抽帧成图片 + 文本说明注入。
+ * - PDF/Office 预解析：解析摘要放进 [AttachmentDigestStore]，发送时由
+ *   [io.github.mangi.eta.agent.model.AgentFileReferencePromptCodec] 拼进用户消息尾部。
  */
 internal class AgentAttachmentController(
     private val appContext: Context,
@@ -37,6 +49,9 @@ internal class AgentAttachmentController(
     private val selectedConversationId: () -> String?,
     private val createConversation: () -> Unit,
     private val updateCurrentConversation: (state: AgentChatHomeUiState, updateTimestamp: Boolean) -> Unit,
+    private val videoInputEnabled: () -> Boolean = { Prefs.isEnabled(Prefs.Keys.AGENT_VIDEO_INPUT_ENABLED) },
+    private val attachmentParserEnabled: () -> Boolean =
+        { Prefs.isEnabled(Prefs.Keys.AGENT_ATTACHMENT_PARSER_ENABLED) },
 ) {
 
     private var ownerVersion = 0L
@@ -127,11 +142,20 @@ internal class AgentAttachmentController(
         updateCurrentConversation(home.copy(pendingImages = home.pendingImages.filterNot { it.id == id }), true)
     }
 
+    /**
+     * 文件与视频的共同入口。附件托盘的「视频」按钮复用这个回调，
+     * 由这里按扩展名分流：视频走 [attachVideo]，其余走普通路径引用。
+     */
     fun attachFiles(uris: List<String>) {
         if (uris.isEmpty()) return
+        val (videoUris, fileUris) = uris.partition { uri ->
+            (Uri.parse(uri).lastPathSegment ?: uri).isVideoPath()
+        }
+        if (videoUris.isNotEmpty()) attachVideo(videoUris, videoSupported = currentModelSupportsVideo())
+        if (fileUris.isEmpty()) return
         resolveAndAttachFileReferences {
             val gateway = AgentFileReferenceGateway(appContext, AndroidAgentLogger)
-            uris.map { uri ->
+            fileUris.map { uri ->
                 gateway.resolveDocumentUri(
                     uri = Uri.parse(uri),
                     expectedKind = AgentFileReferenceKind.File,
@@ -139,6 +163,21 @@ internal class AgentAttachmentController(
             }
         }
     }
+
+    /**
+     * 当前模型是否声明视频输入能力（Model.inputModalities 含 "video"）。
+     * 只读进程内缓存，不触发 Room 查询；读不到时按不支持处理：
+     * 宁可走本地抽帧，也不要把视频当成模型能直接吃的输入。
+     */
+    private fun currentModelSupportsVideo(): Boolean = runCatching {
+        val settings = SettingsDataStore.cachedSettingsOrNull() ?: return@runCatching false
+        val modelId = currentHomeState().modelId ?: settings.selectedModelId ?: return@runCatching false
+        val provider = ProviderRepository.cachedProviders()
+            .firstOrNull { it.id == settings.selectedProviderId && it.isEnabled }
+            ?: return@runCatching false
+        val model = provider.models.firstOrNull { it.id == modelId && it.isEnabled } ?: return@runCatching false
+        model.inputModalities.any { it.equals(VIDEO_MODALITY, ignoreCase = true) }
+    }.getOrDefault(false)
 
     fun attachFolder(uri: String) {
         resolveAndAttachFileReferences {
@@ -158,6 +197,141 @@ internal class AgentAttachmentController(
         }
     }
 
+    /**
+     * 视频附件入口。
+     *
+     * - [videoSupported] 由调用方按当前模型的 inputModalities 判定：支持时只登记引用，
+     *   由运行期按服务商协议上传；不支持时在附加阶段本地抽帧，作为图片 + 文本注入。
+     * - 模型完全不接受视频输入且抽帧也失败时给出明确提示，不静默丢弃。
+     */
+    fun attachVideo(uris: List<String>, videoSupported: Boolean) {
+        if (uris.isEmpty()) return
+        if (!videoInputEnabled()) {
+            toast(R.string.attachment_video_disabled)
+            return
+        }
+        val capturedVersion = ownerVersion
+        scope.launch(Dispatchers.IO) {
+            val gateway = AgentFileReferenceGateway(appContext, AndroidAgentLogger)
+            val references = mutableListOf<AgentFileReference>()
+            val frames = mutableListOf<PendingImageUi>()
+            val summaries = linkedMapOf<AgentFileReference, String>()
+            val failures = mutableListOf<AgentFileReferenceGateway.Error>()
+            uris.forEach { rawUri ->
+                when (val resolution = gateway.resolveVideoUri(Uri.parse(rawUri))) {
+                    is AgentFileReferenceGateway.Resolution.Success -> {
+                        val reference = resolution.reference
+                        references += reference
+                        // 模型支持视频输入时先试原生上传；超过内联上限或编码失败就退回抽帧，
+                        // 保证大视频不会把堆撑爆，也不会被静默丢弃。
+                        if (videoSupported && stageNativeVideo(reference)) return@forEach
+                        when (val outcome = VideoFrameSampler.sample(File(reference.absolutePath))) {
+                            is VideoFrameSampler.SampleOutcome.Success -> {
+                                summaries[reference] = outcome.sampled.summary
+                                outcome.sampled.frames.forEach { image ->
+                                    frames += PendingImageUi(
+                                        id = "vframe-${UUID.randomUUID()}",
+                                        uri = image.reference,
+                                        dataUrl = image.reference,
+                                        mimeType = image.mimeType,
+                                    )
+                                }
+                            }
+                            VideoFrameSampler.SampleOutcome.TooLarge -> failures +=
+                                AgentFileReferenceGateway.Error.VideoTooLarge
+                            VideoFrameSampler.SampleOutcome.Unreadable,
+                            VideoFrameSampler.SampleOutcome.NoFrames,
+                            -> Unit
+                        }
+                    }
+                    is AgentFileReferenceGateway.Resolution.Failure -> failures += resolution.error
+                }
+            }
+            summaries.forEach { (reference, summary) ->
+                AttachmentDigestStore.put(reference.absolutePath, summary)
+            }
+            withContext(Dispatchers.Main) {
+                if (capturedVersion != ownerVersion) {
+                    Toast.makeText(
+                        appContext,
+                        appContext.getString(R.string.state_ui_conversation_switched_selected_path_not_added_5bf91e),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    return@withContext
+                }
+                val current = currentHomeState()
+                val existingPaths = current.pendingFileReferences
+                    .mapTo(mutableSetOf()) { it.reference.absolutePath }
+                val additions = references
+                    .distinctBy { it.absolutePath }
+                    .filter { existingPaths.add(it.absolutePath) }
+                    .map { reference -> PendingFileReferenceUi(id = "file-${UUID.randomUUID()}", reference = reference) }
+                if (additions.isNotEmpty() || frames.isNotEmpty()) {
+                    updateCurrentConversation(
+                        current.copy(
+                            pendingImages = current.pendingImages + frames,
+                            pendingFileReferences = current.pendingFileReferences + additions,
+                        ),
+                        true,
+                    )
+                }
+                val message = when {
+                    failures.isNotEmpty() -> failures.first().userMessage
+                    // 原生上传成功时本来就没有抽帧；只有「既没上传也没抽到帧」才需要提示。
+                    frames.isEmpty() && references.isNotEmpty() && !videoSupported ->
+                        appContext.getString(R.string.attachment_video_no_frames)
+                    else -> null
+                }
+                if (message != null) Toast.makeText(appContext, message, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    /**
+     * 模型支持视频输入时把视频本体物化成 data URL 并暂存。
+     * 超过 [VideoFrameSampler.MAX_NATIVE_VIDEO_BYTES] 的视频不走上原生上传：
+     * 内联 Base64 会把整段视频读进堆并放大 4/3，再进请求体与 OkHttp 缓冲，
+     * 峰值约为文件大小的 5–6 倍，必须在编码前就判定，否则会 OOM。
+     * 返回 false 表示应当退回抽帧兜底。
+     */
+    private fun stageNativeVideo(reference: AgentFileReference): Boolean {
+        val file = File(reference.absolutePath)
+        val size = runCatching { file.length() }.getOrDefault(0L)
+        if (size <= 0L) return false
+        if (size > VideoFrameSampler.MAX_NATIVE_VIDEO_BYTES) return false
+        val mimeType = reference.absolutePath.videoMimeType()
+        val encoded = runCatching {
+            val output = java.io.ByteArrayOutputStream(size.toInt())
+            file.inputStream().use { input -> input.copyTo(output, 64 * 1024) }
+            android.util.Base64.encodeToString(output.toByteArray(), android.util.Base64.NO_WRAP)
+        }.getOrNull() ?: return false
+        val metadata = VideoFrameSampler.metadataOf(file)
+        AttachmentVideoStore.put(
+            AttachmentVideoStore.PendingVideo(
+                absolutePath = reference.absolutePath,
+                reference = "data:$mimeType;base64,$encoded",
+                mimeType = mimeType,
+                bytes = size.toInt(),
+                durationMillis = metadata.durationMillis,
+                width = metadata.width,
+                height = metadata.height,
+            )
+        )
+        return true
+    }
+
+    private fun String.videoMimeType(): String = when (substringAfterLast('.', "").lowercase()) {
+        "webm" -> "video/webm"
+        "mov" -> "video/quicktime"
+        "mkv" -> "video/x-matroska"
+        "avi" -> "video/x-msvideo"
+        "3gp" -> "video/3gpp"
+        "mpg", "mpeg" -> "video/mpeg"
+        "wmv" -> "video/x-ms-wmv"
+        "flv" -> "video/x-flv"
+        else -> "video/mp4"
+    }
+
     fun removePendingFileReference(id: String) {
         val home = currentHomeState()
         updateCurrentConversation(
@@ -166,6 +340,21 @@ internal class AgentAttachmentController(
             ),
             true,
         )
+    }
+
+    /** 预解析已附加的 PDF/Office 附件；解析摘要只进内存缓存，不改会话状态。 */
+    private fun parseAttachmentDigests(references: List<AgentFileReference>) {
+        if (!attachmentParserEnabled()) return
+        references.forEach { reference ->
+            if (reference.kind != AgentFileReferenceKind.File) return@forEach
+            val kind = AttachmentParser.kindOf(reference.displayName)
+            if (kind == AttachmentParser.DocumentKind.Unsupported) return@forEach
+            if (AttachmentDigestStore.digestFor(reference.absolutePath) != null) return@forEach
+            scope.launch(Dispatchers.IO) {
+                val result = AttachmentParser.parse(File(reference.absolutePath))
+                AttachmentDigestStore.put(reference.absolutePath, result.digest())
+            }
+        }
     }
 
     fun acceptSharedContent(request: IncomingShareRequest) {
@@ -242,6 +431,7 @@ internal class AgentAttachmentController(
                     is AgentFileReferenceGateway.Resolution.Failure -> failures += resolution.error
                 }
             }
+            parseAttachmentDigests(resolvedFileReferences)
             withContext(Dispatchers.Main) {
                 if (capturedVersion != ownerVersion) {
                     Toast.makeText(
@@ -343,6 +533,7 @@ internal class AgentAttachmentController(
             val failures = resolutions.mapNotNull { resolution ->
                 (resolution as? AgentFileReferenceGateway.Resolution.Failure)?.error
             }
+            parseAttachmentDigests(references)
             withContext(Dispatchers.Main) {
                 if (capturedVersion != ownerVersion) {
                     Toast.makeText(
@@ -390,6 +581,9 @@ internal class AgentAttachmentController(
         }
     }
 
+    private fun toast(message: Int) {
+        scope.launch(Dispatchers.Main) { Toast.makeText(appContext, message, Toast.LENGTH_SHORT).show() }
+    }
     private val AgentFileReferenceGateway.Error.userMessage: String
         get() = when (this) {
             AgentFileReferenceGateway.Error.UnsupportedDocumentProvider ->
@@ -412,9 +606,15 @@ internal class AgentAttachmentController(
                 appContext.getString(R.string.capability_import_insufficient_storage)
             AgentFileReferenceGateway.Error.ValidationTimedOut ->
                 appContext.getString(R.string.state_ui_path_verification_timed_out_please_try_again_703687)
+            AgentFileReferenceGateway.Error.NotAVideo ->
+                appContext.getString(R.string.attachment_video_not_a_video)
+            AgentFileReferenceGateway.Error.VideoTooLarge ->
+                appContext.getString(R.string.attachment_video_too_large)
         }
 
     private companion object {
+        const val VIDEO_MODALITY = "video"
+
         val SHARED_IMAGE_EXTENSIONS = setOf(
             "jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif",
         )

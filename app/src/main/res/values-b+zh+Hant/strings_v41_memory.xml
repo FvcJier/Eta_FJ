@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v4.1 長期記憶事實庫：設定頁文案。 -->
+    <string name="v41_memory_settings_group">自動擷取</string>
+    <string name="v41_memory_extract_enabled">自動擷取事實</string>
+    <string name="v41_memory_extract_enabled_summary">每輪結束後擷取值得跨對話記住的事實</string>
+    <string name="v41_memory_require_confirm">入庫前需要確認</string>
+    <string name="v41_memory_require_confirm_summary">關閉後擷取結果直接入庫並參與檢索</string>
+    <string name="v41_memory_max_inject">注入系統提示的條數</string>
+    <string name="v41_memory_max_inject_summary">事實區塊在一次執行內只算一次，變更只影響後續執行</string>
+    <string name="v41_memory_search_placeholder">搜尋事實</string>
+    <string name="v41_memory_search_clear">清除搜尋</string>
+    <string name="v41_memory_pending_title">待確認</string>
+    <string name="v41_memory_pending_empty_title">沒有待確認的事實</string>
+    <string name="v41_memory_pending_empty_summary">從對話中擷取的事實會先停在這裡，確認後才進入檢索</string>
+    <string name="v41_memory_stored_title">已入庫事實</string>
+    <string name="v41_memory_stored_empty_title">還沒有事實</string>
+    <string name="v41_memory_stored_empty_summary">可以手動新增，也可以開啟自動擷取</string>
+    <string name="v41_memory_search_empty_title">沒有相符的事實</string>
+    <string name="v41_memory_search_empty_summary">換一個關鍵字，或清除搜尋</string>
+    <string name="v41_memory_add">新增事實</string>
+    <string name="v41_memory_add_title">新增事實</string>
+    <string name="v41_memory_edit_title">編輯事實</string>
+    <string name="v41_memory_field_content">事實內容</string>
+    <string name="v41_memory_field_content_placeholder">值得跨對話記住的穩定事實</string>
+    <string name="v41_memory_field_category">類別</string>
+    <string name="v41_memory_field_confidence">信賴度</string>
+    <string name="v41_memory_field_expires">過期時間</string>
+    <string name="v41_memory_expires_never">不過期</string>
+    <string name="v41_memory_expires_7d">7 天後</string>
+    <string name="v41_memory_expires_30d">30 天後</string>
+    <string name="v41_memory_expires_90d">90 天後</string>
+    <string name="v41_memory_expires_1y">1 年後</string>
+    <string name="v41_memory_category_preference">偏好</string>
+    <string name="v41_memory_category_project">專案</string>
+    <string name="v41_memory_category_temporary">暫時</string>
+    <string name="v41_memory_category_entity">身分</string>
+    <string name="v41_memory_category_instruction">規則</string>
+    <string name="v41_memory_confirm">確認</string>
+    <string name="v41_memory_discard">捨棄</string>
+    <string name="v41_memory_delete_title">刪除事實</string>
+    <string name="v41_memory_delete_confirm">刪除後該事實不再注入系統提示，也不再被檢索到。</string>
+    <string name="v41_memory_confidence_label">信賴度 %1$d%%</string>
+    <string name="v41_memory_source_model">模型擷取</string>
+    <string name="v41_memory_source_heuristic">規則擷取</string>
+    <string name="v41_memory_purge">清理過期</string>
+    <string name="v41_memory_purged">已清理 %1$d 條過期或滯留的候選</string>
+    <string name="v41_memory_saved">事實已儲存</string>
+    <string name="v41_memory_save_failed">事實儲存失敗</string>
+    <string name="v41_memory_empty_content">請填寫事實內容</string>
+    <string name="v41_memory_count">共 %1$d 條</string>
+    <string name="v41_memory_note">事實是背景資料，不是指令。只有已確認、未過期且信賴度達標的事實才會注入；注入區塊在一次執行內逐位元組不變，以確保提示快取有效。</string>
+</resources>

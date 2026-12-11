@@ -27,8 +27,14 @@ import androidx.room.migration.Migration
         UserPersonaEntity::class,
         ScheduledTaskEntity::class,
         ScheduledTaskRunEntity::class,
+        ConversationFolderEntity::class,
+        ConversationTagEntity::class,
+        ConversationTagLinkEntity::class,
+        MemoryFactEntity::class,
+        UsageLedgerEntity::class,
+        ModelPriceEntity::class,
     ],
-    version = 31,
+    version = 32,
     exportSchema = false,
 )
 internal abstract class EtaDatabase : RoomDatabase() {
@@ -39,6 +45,9 @@ internal abstract class EtaDatabase : RoomDatabase() {
     abstract fun mcpServerDao(): McpServerDao
     abstract fun characterDao(): CharacterDao
     abstract fun scheduledTaskDao(): ScheduledTaskDao
+    abstract fun conversationOrganizeDao(): ConversationOrganizeDao
+    abstract fun memoryFactDao(): MemoryFactDao
+    abstract fun usageLedgerDao(): UsageLedgerDao
 
     companion object {
         @Volatile
@@ -77,6 +86,7 @@ internal abstract class EtaDatabase : RoomDatabase() {
                         MIGRATION_28_29,
                         MIGRATION_29_30,
                         MIGRATION_30_31,
+                        MIGRATION_31_32,
                     )
                     .addCallback(object : Callback() {
                         override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) { createTextChunkCleanup(db) }
@@ -225,6 +235,86 @@ internal abstract class EtaDatabase : RoomDatabase() {
         internal val MIGRATION_30_31 = Migration(30, 31) { database ->
             database.execSQL(
                 "ALTER TABLE conversation_messages ADD COLUMN sources_json TEXT NOT NULL DEFAULT '[]'"
+            )
+        }
+
+        /**
+         * v4.1：会话组织（文件夹/标签/归档）、引用回复、长期记忆事实与花费台账。
+         *
+         * 只建新表、给既有表加可空或带默认值的列，不重建也不删除任何既有数据，
+         * 因此 v4.0.1 的会话、消息、修订与分块文本原样保留。
+         */
+        internal val MIGRATION_31_32 = Migration(31, 32) { database ->
+            database.execSQL("ALTER TABLE conversations ADD COLUMN folder_id TEXT")
+            database.execSQL("ALTER TABLE conversations ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0")
+            database.execSQL("ALTER TABLE conversation_messages ADD COLUMN quote_message_id TEXT")
+            database.execSQL(
+                "ALTER TABLE conversation_messages ADD COLUMN quote_excerpt TEXT NOT NULL DEFAULT ''"
+            )
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS conversation_folders (" +
+                    "id TEXT NOT NULL, name TEXT NOT NULL, sort_order INTEGER NOT NULL, " +
+                    "created_at INTEGER NOT NULL, PRIMARY KEY(id))"
+            )
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS conversation_tags (" +
+                    "id TEXT NOT NULL, name TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(id))"
+            )
+            database.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS index_conversation_tags_name ON conversation_tags (name)"
+            )
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS conversation_tag_links (" +
+                    "conversation_id TEXT NOT NULL, tag_id TEXT NOT NULL, " +
+                    "PRIMARY KEY(conversation_id, tag_id), " +
+                    "FOREIGN KEY(conversation_id) REFERENCES conversations(id) " +
+                    "ON UPDATE NO ACTION ON DELETE CASCADE, " +
+                    "FOREIGN KEY(tag_id) REFERENCES conversation_tags(id) " +
+                    "ON UPDATE NO ACTION ON DELETE CASCADE)"
+            )
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_conversation_tag_links_tag_id " +
+                    "ON conversation_tag_links (tag_id)"
+            )
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS memory_facts (" +
+                    "id TEXT NOT NULL, content TEXT NOT NULL, category TEXT NOT NULL, " +
+                    "conversation_id TEXT, source_message_id TEXT, confidence REAL NOT NULL, " +
+                    "expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL, " +
+                    "updated_at INTEGER NOT NULL, is_confirmed INTEGER NOT NULL, " +
+                    "last_used_at INTEGER NOT NULL, PRIMARY KEY(id))"
+            )
+            database.execSQL("CREATE INDEX IF NOT EXISTS index_memory_facts_category ON memory_facts (category)")
+            database.execSQL("CREATE INDEX IF NOT EXISTS index_memory_facts_expires_at ON memory_facts (expires_at)")
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_memory_facts_conversation_id_created_at " +
+                    "ON memory_facts (conversation_id, created_at)"
+            )
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS usage_ledger (" +
+                    "id TEXT NOT NULL, conversation_id TEXT, provider_id TEXT NOT NULL, " +
+                    "model_id TEXT NOT NULL, input_tokens INTEGER NOT NULL, " +
+                    "output_tokens INTEGER NOT NULL, cached_tokens INTEGER NOT NULL, " +
+                    "cache_write_tokens INTEGER NOT NULL, reasoning_tokens INTEGER NOT NULL, " +
+                    "cost_micros INTEGER NOT NULL, currency TEXT NOT NULL, " +
+                    "price_source TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(id))"
+            )
+            database.execSQL("CREATE INDEX IF NOT EXISTS index_usage_ledger_created_at ON usage_ledger (created_at)")
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_usage_ledger_conversation_id_created_at " +
+                    "ON usage_ledger (conversation_id, created_at)"
+            )
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_usage_ledger_provider_id_model_id " +
+                    "ON usage_ledger (provider_id, model_id)"
+            )
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS model_prices (" +
+                    "provider_id TEXT NOT NULL, model_id TEXT NOT NULL, " +
+                    "input_micros INTEGER NOT NULL, output_micros INTEGER NOT NULL, " +
+                    "cached_input_micros INTEGER NOT NULL, cache_write_micros INTEGER NOT NULL, " +
+                    "currency TEXT NOT NULL, source TEXT NOT NULL, updated_at INTEGER NOT NULL, " +
+                    "PRIMARY KEY(provider_id, model_id))"
             )
         }
 

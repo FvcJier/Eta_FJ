@@ -8,7 +8,9 @@ import android.provider.OpenableColumns
 import io.github.mangi.eta.agent.model.AgentFileReference
 import io.github.mangi.eta.agent.model.AgentFileReferenceKind
 import io.github.mangi.eta.agent.model.hasUnsupportedControlCharacter
+import io.github.mangi.eta.agent.model.isVideoPath
 import io.github.mangi.eta.agent.terminal.TerminalPrivateStorage
+import io.github.mangi.eta.agent.tool.VideoFrameSampler
 import io.github.mangi.eta.core.AgentLogger
 import java.io.File
 import java.io.IOException
@@ -21,6 +23,7 @@ import java.util.UUID
 internal class AgentFileReferenceGateway(
     private val resolveDocumentPath: (Uri) -> String? = { null },
     private val importDocument: ((Uri) -> Resolution)? = null,
+    private val importVideoDocument: ((Uri) -> Resolution)? = null,
     private val rootAvailable: () -> Boolean = { RootAccess.isGranted },
     private val executeRootCommand: (String) -> BoundedRootCommandExecutor.Result,
 ) {
@@ -43,6 +46,7 @@ internal class AgentFileReferenceGateway(
     ) : this(
         resolveDocumentPath = { uri -> queryLocalDocumentPath(context.applicationContext, uri) },
         importDocument = { uri -> importDocumentUri(context.applicationContext, uri) },
+        importVideoDocument = { uri -> importDocumentUri(context.applicationContext, uri, AgentFileReferenceKind.Video) },
         rootAvailable = rootAvailable,
         executeRootCommand = { command ->
             BoundedRootCommandExecutor(logger, rootAvailable).use { executor ->
@@ -54,6 +58,32 @@ internal class AgentFileReferenceGateway(
             }
         },
     )
+
+    /**
+     * 视频附件专用入口：content URI 按视频规则导入（大小上限 + 扩展名校验），
+     * 已解析出的本地路径则按扩展名判定并直接返回 Video 引用。
+     */
+    fun resolveVideoUri(uri: Uri): Resolution {
+        if (uri.scheme != "content") return resolveVideoPath(uri.path.orEmpty())
+        // 先按普通文件解析：媒体库文档常能直接映射到本地绝对路径，免掉一次全量拷贝。
+        val mapped = resolveDocumentUri(uri, AgentFileReferenceKind.File)
+        if (mapped is Resolution.Success) return resolveVideoPath(mapped.reference.absolutePath)
+        val failure = mapped as? Resolution.Failure
+        if (failure?.error == Error.InsufficientStorage) return mapped
+        return importVideoDocument?.invoke(uri)
+            ?: failure
+            ?: Resolution.Failure(Error.UnsupportedDocumentProvider)
+    }
+
+    /** 按绝对路径判定视频：不是视频扩展名或超过上限时给出专用错误码。 */
+    fun resolveVideoPath(rawPath: String): Resolution {
+        if (!rawPath.isVideoPath()) return Resolution.Failure(Error.NotAVideo)
+        val resolved = resolveAbsolutePath(rawPath, AgentFileReferenceKind.File)
+        val success = resolved as? Resolution.Success ?: return resolved
+        val size = runCatching { File(success.reference.absolutePath).length() }.getOrDefault(0L)
+        if (size > VideoFrameSampler.MAX_VIDEO_BYTES) return Resolution.Failure(Error.VideoTooLarge)
+        return Resolution.Success(success.reference.copy(kind = AgentFileReferenceKind.Video))
+    }
 
     fun resolveDocumentUri(
         uri: Uri,
@@ -70,7 +100,11 @@ internal class AgentFileReferenceGateway(
             ?: resolveDocumentPath(uri)
         val resolved = mappedPath?.let { resolveAbsolutePath(it, expectedKind) }
         if (resolved is Resolution.Success) return resolved
-        if (expectedKind == AgentFileReferenceKind.File && uri.scheme == "content") {
+        // 视频与普通文件一样只能通过导入拿到本地可读副本：抽帧与解析都要求可 seek 的本地文件。
+        if (
+            uri.scheme == "content" &&
+            (expectedKind == AgentFileReferenceKind.File || expectedKind == AgentFileReferenceKind.Video)
+        ) {
             importDocument?.let { return it(uri) }
         }
         return resolved ?: Resolution.Failure(Error.UnsupportedDocumentProvider)
@@ -176,6 +210,10 @@ internal class AgentFileReferenceGateway(
         ImportFailed,
         InsufficientStorage,
         ValidationTimedOut,
+        /** 选中的文件不是视频扩展名。 */
+        NotAVideo,
+        /** 视频体积超过抽帧上限。 */
+        VideoTooLarge,
     }
 
     internal sealed interface Resolution {
@@ -194,25 +232,43 @@ internal class AgentFileReferenceGateway(
             val declaredSize: Long,
         )
 
-        internal fun importDocumentUri(context: Context, uri: Uri): Resolution {
+        internal fun importDocumentUri(
+            context: Context,
+            uri: Uri,
+            expectedKind: AgentFileReferenceKind = AgentFileReferenceKind.File,
+        ): Resolution {
             val workspace = TerminalPrivateStorage.workspace(context.filesDir)
             val importDirectory = File(workspace, "imports/${UUID.randomUUID()}")
             var completed = false
             return try {
                 val metadata = documentMetadata(context, uri)
                 val displayName = safeImportName(metadata.displayName)
+                if (expectedKind == AgentFileReferenceKind.Video && !displayName.isVideoPath()) {
+                    return Resolution.Failure(Error.NotAVideo)
+                }
+                // 视频体积上限在导入前判定：导入是全量拷贝，超限再删只是白占磁盘。
+                if (
+                    expectedKind == AgentFileReferenceKind.Video &&
+                    metadata.declaredSize > VideoFrameSampler.MAX_VIDEO_BYTES
+                ) {
+                    return Resolution.Failure(Error.VideoTooLarge)
+                }
                 if (!importDirectory.mkdirs()) return Resolution.Failure(Error.ImportFailed)
                 val importedFile = File(importDirectory, displayName)
                 val input = context.contentResolver.openInputStream(uri)
                     ?: return Resolution.Failure(Error.ImportFailed)
                 input.use { source ->
                     importedFile.outputStream().use { destination ->
-                        BoundedFileCopy.copyWithStorageReserve(
-                            input = source,
-                            output = destination,
-                            targetDirectory = importDirectory,
-                            declaredBytes = metadata.declaredSize,
-                        )
+                        if (expectedKind == AgentFileReferenceKind.Video) {
+                            BoundedFileCopy.copy(source, destination, VideoFrameSampler.MAX_VIDEO_BYTES)
+                        } else {
+                            BoundedFileCopy.copyWithStorageReserve(
+                                input = source,
+                                output = destination,
+                                targetDirectory = importDirectory,
+                                declaredBytes = metadata.declaredSize,
+                            )
+                        }
                     }
                 }
                 completed = true
@@ -220,9 +276,15 @@ internal class AgentFileReferenceGateway(
                     AgentFileReference(
                         displayName = displayName,
                         absolutePath = importedFile.absolutePath,
-                        kind = AgentFileReferenceKind.File,
+                        kind = if (expectedKind == AgentFileReferenceKind.Video) {
+                            AgentFileReferenceKind.Video
+                        } else {
+                            AgentFileReferenceKind.File
+                        },
                     ),
                 )
+            } catch (_: BoundedFileCopy.TooLargeException) {
+                Resolution.Failure(Error.VideoTooLarge)
             } catch (_: BoundedFileCopy.InsufficientStorageException) {
                 Resolution.Failure(Error.InsufficientStorage)
             } catch (_: SecurityException) {

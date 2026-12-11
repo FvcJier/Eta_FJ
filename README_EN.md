@@ -16,6 +16,17 @@ Eta FJ is an unofficial Android fork of [Mangi-11/Eta](https://github.com/Mangi-
 - **Models and providers** · Batch model benchmarks, connection diagnostics, and balance lookup for USA Zero and Yuanheng.
 - **Separate installation** · Install Eta FJ alongside upstream Eta.
 
+### New in v4.1
+
+- **Model reliability** · Backup-model failover chain, a stable OpenAI prompt cache key, and layered compaction that trims tool results first.
+- **Usage and budget** · Cost ledger per provider and model, price overrides, and daily or monthly budgets that warn or block.
+- **Long-term memory** · Structured fact store, post-turn extraction with confirmation, and local BM25 retrieval.
+- **Conversation organization** · Folders, tags, archiving and batch actions, quoted replies, and in-message keyword highlighting.
+- **Backup and export** · Passphrase-encrypted backups, per-domain selective export, and single-conversation HTML export.
+- **Multimodal attachments** · Video attachments (native upload or local frame sampling) and PDF/Office document parsing.
+- **Security and entry points** · App lock, outbound domain confirmation, launcher shortcuts, a Quick Settings tile, and a home-screen widget.
+- **Voice** · Always-on wake word listening.
+
 ## Upstream features
 
 **A system-level AI assistant and mobile agent for Android in the LLM era.**

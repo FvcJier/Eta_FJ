@@ -14,6 +14,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import io.github.mangi.eta.agent.model.ChatToolCallHistory
+import io.github.mangi.eta.agent.model.failover.PromptCacheKey
 import io.github.mangi.eta.agent.model.provider.AgentHttpClient
 import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.model.provider.AgentModelFailure
@@ -81,7 +82,9 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
             }
             .build()
 
-        val requestJson = buildRequestJson(config, request.messages, request.effectiveTools, request.purpose).apply {
+        val requestJson = buildRequestJson(
+            config, request.messages, request.effectiveTools, request.purpose, request.sessionId,
+        ).apply {
             if (request.purpose == ProviderRequestPurpose.COMPACTION) {
                 if (optJSONArray("tools")?.length()?.let { it > 0 } == true) {
                     put("tool_choice", "none")
@@ -139,6 +142,7 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
         messages: JSONArray,
         tools: JSONArray,
         purpose: ProviderRequestPurpose = ProviderRequestPurpose.CHAT,
+        sessionId: String = "",
     ): JSONObject {
         val sourceType = ProviderSourceRegistry.resolve(
             providerId = config.providerId,
@@ -196,6 +200,7 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
                     } else MODEL_SPEED_TEST_OUTPUT_LIMIT
                     request.put(limitField, limit)
                 }
+                PromptCacheKey.apply(request, config, purpose, sessionId)
             }
     }
 

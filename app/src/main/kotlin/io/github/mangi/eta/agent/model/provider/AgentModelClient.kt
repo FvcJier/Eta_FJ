@@ -1,5 +1,8 @@
 package io.github.mangi.eta.agent.model.provider
 
+import io.github.mangi.eta.agent.model.failover.ModelFailoverChain
+import io.github.mangi.eta.agent.runtime.AgentTokenUsage
+
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.runtime.ipc.AgentEvent
 import io.github.mangi.eta.agent.runtime.AgentRunController
@@ -30,6 +33,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import io.github.mangi.eta.agent.model.AgentContextSnapshot
 import io.github.mangi.eta.agent.model.AgentConversationCodec
+import io.github.mangi.eta.agent.model.AgentFileReferenceKind
+import io.github.mangi.eta.agent.model.AgentFileReferencePromptCodec
 import io.github.mangi.eta.agent.model.AgentLoop
 import io.github.mangi.eta.agent.model.AgentPromptBuilder
 import io.github.mangi.eta.agent.model.AgentToolBatchRecovery
@@ -37,6 +42,7 @@ import io.github.mangi.eta.agent.model.AssistantScreenContextProjection
 import io.github.mangi.eta.agent.model.catalog.AgentToolCatalog
 import io.github.mangi.eta.agent.model.format.AgentTraceFormatter
 import io.github.mangi.eta.agent.model.provider.gemini.GeminiEphemeralState
+import io.github.mangi.eta.agent.tool.AttachmentVideoStore
 
 internal object AgentModelClient {
     private val json = Json {
@@ -123,14 +129,41 @@ internal object AgentModelClient {
         roleplayContext: RoleplayRunContext? = null,
         rewriteReply: Boolean = false,
         assistantScreenContext: String = "",
+        armorContext: String = "",
         extraSystemContext: String = "",
         toolFilter: ((JSONArray) -> JSONArray)? = null,
+        videos: List<VideoAttachment> = emptyList(),
         onContextSnapshot: (AgentContextSnapshot) -> Unit = {},
         onTranscript: (List<ConversationMessage>) -> Unit = {},
+        failoverCandidates: List<ModelFailoverChain.Resolved> = emptyList(),
+        failoverStatusCodes: Set<Int> = emptySet(),
+        onRoundUsage: (ModelConfig, AgentTokenUsage) -> Unit = { _, _ -> },
         onEvent: (AgentEvent) -> Unit = {}
     ): ModelResponse.Text {
         config.validate()
         val initialCapabilities = capabilitiesProvider()
+        // 视频附件由附件链按 prompt 里出现的本地路径暂存；这里取走并清空，
+        // 保证视频本体只在本次 run 出现，不会跨会话或跨 run 残留。
+        // 压缩与改写回复不携带用户附件：这两种用途不重放用户输入，
+        // 取走暂存视频只会让它在真正发送时消失。
+        val effectiveVideos = if (videos.isNotEmpty() || compactOnly || rewriteReply) {
+            videos
+        } else {
+            AttachmentVideoStore.drainFor(
+                AgentFileReferencePromptCodec.parse(prompt).references
+                    .filter { it.kind == AgentFileReferenceKind.Video }
+                    .map { it.absolutePath },
+            ).map { pending ->
+                VideoAttachment(
+                    reference = pending.reference,
+                    mimeType = pending.mimeType,
+                    bytes = pending.bytes,
+                    durationMillis = pending.durationMillis,
+                    width = pending.width.takeIf { it > 0 },
+                    height = pending.height.takeIf { it > 0 },
+                )
+            }
+        }
         val messages = AgentPromptBuilder.buildInitialMessages(
             config,
             prompt,
@@ -141,7 +174,9 @@ internal object AgentModelClient {
             rootAvailable = initialCapabilities.rootAvailable,
             roleplayContext = roleplayContext,
             executionContext = executionContext,
+            armorContext = armorContext,
             extraSystemContext = extraSystemContext,
+            videos = effectiveVideos,
         )
         if (rewriteReply) {
             messages.put(messages.length() - 1, AgentConversationCodec.userTextMessage(
@@ -166,6 +201,7 @@ internal object AgentModelClient {
             initialCapabilities.rootAvailable,
             roleplayContext,
             executionContext,
+            armorContext,
             extraSystemContext,
         ).length()
         fun toolsFor(capabilities: AgentToolCapabilities): JSONArray {
@@ -262,6 +298,12 @@ internal object AgentModelClient {
             roleplayContext = roleplayContext,
             initialSupplementIndex = initialSupplementIndex,
             toolsForRound = ::toolsForRound,
+            armorEnabled = Prefs.isEnabled(Prefs.Keys.AGENT_ARMOR_ENABLED) &&
+                Prefs.isEnabled(Prefs.Keys.AGENT_ARMOR_RETRY_ENABLED),
+            armorRetryMax = Prefs.armorRetryMax(),
+            failoverCandidates = if (rewriteReply || compactOnly) emptyList() else failoverCandidates,
+            failoverStatusCodes = if (rewriteReply || compactOnly) emptySet() else failoverStatusCodes,
+            onRoundUsage = onRoundUsage,
         )
         val result = try {
             if (compactOnly) loop.compactOnly() else loop.run()
@@ -426,6 +468,8 @@ internal object AgentModelClient {
         val summaryThroughUserTurn: Int = 0,
         val messageId: String = "",
         val compactionArchiveId: String = "",
+        /** 运行期注入的补充消息（用户插话、破甲重试）；不进入用户可见的会话记录。 */
+        val steering: Boolean = false,
     )
 
     fun interface ToolExecutor {
@@ -461,6 +505,30 @@ internal object AgentModelClient {
         /** 截图已具有可上传编码，跨进程物化时保留字节，不走附件转码。 */
         val preserveOriginal: Boolean = false,
     )
+
+    /**
+     * 视频附件引用：只在模型 `inputModalities` 含 "video" 时使用，走服务商原生视频输入。
+     * 模型不支持视频时不会构造它，而是由 [io.github.mangi.eta.agent.tool.VideoFrameSampler]
+     * 抽帧成 [ModelImage] 注入。
+     *
+     * [reference] 在进入模型协议前必须是 data URL 或 http(s) URL，语义与 [ModelImage] 一致。
+     */
+    data class VideoAttachment(
+        val reference: String,
+        val mimeType: String,
+        val bytes: Int,
+        val durationMillis: Long = 0L,
+        val width: Int? = null,
+        val height: Int? = null,
+        val source: String = "user_attach",
+    ) {
+        fun isProviderReference(): Boolean =
+            reference.startsWith("https://", ignoreCase = true) ||
+                reference.startsWith("http://", ignoreCase = true) ||
+                // Vertex AI 的视频走 Cloud Storage 对象地址，协议是 gs://。
+                reference.startsWith("gs://", ignoreCase = true) ||
+                reference.startsWith("data:video/", ignoreCase = true)
+    }
 
     sealed interface ModelResponse {
         data class Text(

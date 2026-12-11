@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v4.1 备份与导出：口令、选择性导出、HTML 导出。键名与各语言版本一致。 -->
+    <string name="backup_err_passphrase_required">This backup is encrypted; enter the passphrase</string>
+    <string name="backup_err_wrong_passphrase">Wrong passphrase; the backup cannot be decrypted</string>
+    <string name="backup_err_corrupted">The backup file is corrupted and cannot be decrypted</string>
+    <string name="backup_err_unsupported_crypto_version">Unsupported encrypted backup version: %1$d</string>
+    <string name="backup_err_unknown_scope">The backup contains an unknown export scope: %1$s</string>
+    <string name="backup_err_invalid_folder_id">The backup contains an invalid folder ID</string>
+    <string name="backup_err_invalid_tag_id">The backup contains an invalid tag ID</string>
+    <string name="backup_err_invalid_tag_link">A tag link in the backup references a missing conversation or tag</string>
+    <string name="backup_err_invalid_memory_fact">The backup contains an invalid memory fact</string>
+    <string name="backup_err_invalid_usage_entry">The backup contains an invalid usage record</string>
+
+    <string name="v41_backup_passphrase_title">Encryption</string>
+    <string name="v41_backup_passphrase_summary">A passphrase encrypts the whole backup. Without one the file stays plain JSON and still contains your API keys.</string>
+    <string name="v41_backup_passphrase_hint">Passphrase (leave empty for no encryption)</string>
+    <string name="v41_backup_passphrase_confirm_hint">Confirm passphrase</string>
+    <string name="v41_backup_passphrase_mismatch">The passphrases do not match</string>
+    <string name="v41_backup_passphrase_required">Enter a passphrase to import this backup</string>
+    <string name="v41_backup_passphrase_wrong">Wrong passphrase. Check it and try again.</string>
+    <string name="v41_backup_passphrase_too_short">Use at least 8 characters</string>
+
+    <string name="v41_backup_scope_title">What to export</string>
+    <string name="v41_backup_scope_summary">Only the checked sections are written. Unchecked sections are left untouched when importing.</string>
+    <string name="v41_backup_scope_all">Everything</string>
+    <string name="v41_backup_scope_conversations">Conversations and folders</string>
+    <string name="v41_backup_scope_providers">Providers and models</string>
+    <string name="v41_backup_scope_characters">Characters and persona</string>
+    <string name="v41_backup_scope_skills">Skills</string>
+    <string name="v41_backup_scope_mcp">MCP servers</string>
+    <string name="v41_backup_scope_scheduled">Scheduled tasks</string>
+    <string name="v41_backup_scope_memory">MEMORY.md and memory facts</string>
+    <string name="v41_backup_scope_usage">Usage ledger and prices</string>
+    <string name="v41_backup_scope_empty">Select at least one section</string>
+
+    <string name="v41_backup_encrypted_badge">This backup is encrypted</string>
+    <string name="v41_backup_encrypted_summary">Enter the passphrase used when it was exported.</string>
+    <string name="v41_backup_import_scope_summary">Replaces only the sections present in the backup. This cannot be undone.</string>
+
+    <string name="v41_backup_html_title">Export conversation as HTML</string>
+    <string name="v41_backup_html_summary">Self-contained page with inline styles; images are embedded</string>
+    <string name="v41_backup_html_failed">HTML export failed</string>
+    <string name="v41_backup_html_exported">Exported as HTML</string>
+    <string name="v41_backup_html_no_conversation">Open a conversation first</string>
+    <string name="v41_backup_html_exported_at">Exported %1$s</string>
+    <string name="v41_backup_html_references">Files mentioned by the user</string>
+    <string name="v41_backup_html_sources">Sources</string>
+</resources>

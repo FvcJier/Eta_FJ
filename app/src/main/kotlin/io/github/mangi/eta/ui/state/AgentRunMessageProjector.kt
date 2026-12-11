@@ -166,15 +166,24 @@ internal class AgentRunMessageProjector(
         event: AgentEvent.ModelRetryScheduled,
         messages: List<AgentChatMessageUi>,
     ): List<AgentChatMessageUi> {
-        val finalized = finalizeTextRound(
-            runId, event.round, finalizeThinkingRound(runId, event.round, messages),
-        )
+        val armor = event.origin == AgentEvent.ModelRetryScheduled.ORIGIN_ARMOR
+        val base = if (armor) {
+            // 破甲重试丢弃本轮内容：这段回答是被判定为拒答的，留在界面上会误导用户
+            // 以为任务已经结束。不移除 thinking 块，思考过程仍是真实发生过的。
+            messages.filterNot {
+                it is AgentMessageUi && isAssistantMessageForRound(it.id, runId, event.round)
+            }
+        } else {
+            finalizeTextRound(
+                runId, event.round, finalizeThinkingRound(runId, event.round, messages),
+            )
+        }
         val notice = SystemNoticeMessageUi(
             id = "assistant-$runId-retry-${event.round}",
             code = SystemNoticeCode.ModelRetry,
             detail = event.displayMessage,
         )
-        return finalized.filterNot { it.id == notice.id } + notice
+        return base.filterNot { it.id == notice.id } + notice
     }
 
     fun startAssistantBlock(

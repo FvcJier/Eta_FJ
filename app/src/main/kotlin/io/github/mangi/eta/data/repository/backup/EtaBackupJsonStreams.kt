@@ -9,7 +9,13 @@ import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.AppStrings
 import io.github.mangi.eta.data.db.ConversationContextCheckpointEntity
 import io.github.mangi.eta.data.db.ConversationEntity
+import io.github.mangi.eta.data.db.ConversationFolderEntity
 import io.github.mangi.eta.data.db.ConversationMessageEntity
+import io.github.mangi.eta.data.db.ConversationTagEntity
+import io.github.mangi.eta.data.db.ConversationTagLinkEntity
+import io.github.mangi.eta.data.db.MemoryFactEntity
+import io.github.mangi.eta.data.db.ModelPriceEntity
+import io.github.mangi.eta.data.db.UsageLedgerEntity
 import java.io.File
 import java.io.FilterInputStream
 import java.io.FilterOutputStream
@@ -37,7 +43,23 @@ internal object EtaBackupJsonStreams {
     const val CONVERSATIONS = "conversations"
     const val MESSAGES = "messages"
     const val CHECKPOINTS = "contextCheckpoints"
-    private val recordFields = setOf(CONVERSATIONS, MESSAGES, CHECKPOINTS)
+
+    // v4.1 新增的记录数组：逐条暂存到独立文件，避免整表读进内存。
+    private val recordFields = setOf(
+        CONVERSATIONS,
+        MESSAGES,
+        CHECKPOINTS,
+        BackupRecordFields.SKILL_REGISTRY,
+        BackupRecordFields.MCP_SERVERS,
+        BackupRecordFields.SCHEDULED_TASKS,
+        BackupRecordFields.SCHEDULED_TASK_RUNS,
+        BackupRecordFields.MEMORY_FACTS,
+        BackupRecordFields.USAGE_LEDGER,
+        BackupRecordFields.MODEL_PRICES,
+        BackupRecordFields.CONVERSATION_FOLDERS,
+        BackupRecordFields.CONVERSATION_TAGS,
+        BackupRecordFields.CONVERSATION_TAG_LINKS,
+    )
     private val knownFields = EtaBackupDocument.serializer().descriptor.let { descriptor ->
         (0 until descriptor.elementsCount).mapTo(mutableSetOf(), descriptor::getElementName)
     }
@@ -148,7 +170,13 @@ internal object EtaBackupJsonStreams {
             return StagedDocument(directory, document)
         } catch (failure: Throwable) {
             removeDirectory(directory)
-            if (failure is CancellationException || failure is EtaBackupException || failure is Error) throw failure
+            // 解密失败必须原样抛出：UI 靠 BackupCryptoException.code 区分「口令错误」与「文件损坏」，
+            // 包成通用格式错误就把错误码抹掉了。
+            if (failure is CancellationException || failure is EtaBackupException ||
+                failure is BackupCrypto.BackupCryptoException || failure is Error
+            ) {
+                throw failure
+            }
             throw EtaBackupException(
                 AppStrings.get(R.string.backup_err_invalid_format, "备份文件格式无效"),
                 failure,
@@ -160,6 +188,40 @@ internal object EtaBackupJsonStreams {
         suspend fun conversations(action: suspend (ConversationEntity) -> Unit) = records(CONVERSATIONS, action)
         suspend fun messages(action: suspend (ConversationMessageEntity) -> Unit) = records(MESSAGES, action)
         suspend fun checkpoints(action: suspend (ConversationContextCheckpointEntity) -> Unit) = records(CHECKPOINTS, action)
+
+        suspend fun skillRegistry(): List<SkillRegistryBackupRecord> =
+            collect(BackupRecordFields.SKILL_REGISTRY)
+
+        suspend fun mcpServers(): List<McpServerBackupRecord> =
+            collect(BackupRecordFields.MCP_SERVERS)
+
+        suspend fun scheduledTasks(): List<ScheduledTaskBackupRecord> =
+            collect(BackupRecordFields.SCHEDULED_TASKS)
+
+        suspend fun scheduledTaskRuns(): List<ScheduledTaskRunBackupRecord> =
+            collect(BackupRecordFields.SCHEDULED_TASK_RUNS)
+
+        suspend fun memoryFacts(): List<MemoryFactEntity> =
+            collect(BackupRecordFields.MEMORY_FACTS)
+
+        suspend fun usageLedger(): List<UsageLedgerEntity> =
+            collect(BackupRecordFields.USAGE_LEDGER)
+
+        suspend fun modelPrices(): List<ModelPriceEntity> =
+            collect(BackupRecordFields.MODEL_PRICES)
+
+        suspend fun conversationFolders(): List<ConversationFolderEntity> =
+            collect(BackupRecordFields.CONVERSATION_FOLDERS)
+
+        suspend fun conversationTags(): List<ConversationTagEntity> =
+            collect(BackupRecordFields.CONVERSATION_TAGS)
+
+        suspend fun conversationTagLinks(): List<ConversationTagLinkEntity> =
+            collect(BackupRecordFields.CONVERSATION_TAG_LINKS)
+
+        private suspend inline fun <reified T> collect(field: String): List<T> = buildList {
+            records<T>(field) { add(it) }
+        }
 
         private suspend inline fun <reified T> records(field: String, noinline action: suspend (T) -> Unit) {
             val file = File(directory, "$field.json")

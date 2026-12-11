@@ -239,12 +239,37 @@ internal object VertexContentHistory {
                     val url = item.optJSONObject("image_url")?.optString("url").orEmpty()
                     converted.put(imagePart(url))
                 }
+                // Vertex 的视频输入与图片同构：inlineData 或 fileData。
+                "video_url" -> converted.put(videoPart(item))
                 else -> throw IllegalArgumentException(
                     AppStrings.get(R.string.provider_err_vertex_input_type_unsupported, "Vertex AI Gemini 不支持该输入内容类型。"),
                 )
             }
         }
         return converted
+    }
+
+    private fun videoPart(item: JSONObject): JSONObject {
+        val url = item.optJSONObject("video_url")?.optString("url").orEmpty()
+        require(url.isNotBlank()) {
+            AppStrings.get(R.string.provider_err_gemini_video_url_missing, "Gemini 视频输入缺少引用。")
+        }
+        if (url.startsWith("data:video/", ignoreCase = true)) {
+            val comma = url.indexOf(',')
+            require(comma > 0 && url.substring(0, comma).endsWith(";base64", ignoreCase = true)) {
+                AppStrings.get(R.string.provider_err_gemini_video_source, "Gemini 视频输入必须为 Base64 视频或可访问的视频地址。")
+            }
+            return JSONObject().put(
+                "inlineData",
+                JSONObject().put("mimeType", url.substring(5, comma).substringBefore(';'))
+                    .put("data", url.substring(comma + 1)),
+            )
+        }
+        require(url.startsWith("https://", true) || url.startsWith("http://", true) || url.startsWith("gs://")) {
+            AppStrings.get(R.string.provider_err_gemini_video_url_invalid, "Gemini 视频输入地址无效。")
+        }
+        val mimeType = item.optString("mime_type").takeIf { it.startsWith("video/") } ?: "video/mp4"
+        return JSONObject().put("fileData", JSONObject().put("fileUri", url).put("mimeType", mimeType))
     }
 
     private fun imagePart(url: String, mimeType: String? = null): JSONObject {

@@ -17,6 +17,7 @@ import io.github.mangi.eta.agent.model.provider.openai.ResponsesEphemeralState
 internal object AgentConversationCodec {
 
     private const val IMAGE_OMITTED_TEXT = "[图片观察已在当前回合使用，未写入持久会话]"
+    private const val VIDEO_OMITTED_TEXT = "[视频输入已在当前回合使用，未写入持久会话]"
     private const val SENSITIVE_TOOL_OMITTED_TEXT =
         "[敏感工具参数与原始结果仅供当前回合使用，未写入持久会话]"
     private val json = Json {
@@ -46,6 +47,7 @@ internal object AgentConversationCodec {
             .put("role", message.role)
             .also { target ->
                 if (message.messageId.isNotBlank()) target.put("_eta_message_id", message.messageId)
+                if (message.steering) target.put("_eta_steering", true)
                 if (message.contextSummary) target.put("_eta_context_summary", true)
                 if (message.compactedUserTurns > 0) target.put("_eta_compacted_users", message.compactedUserTurns)
                 if (message.summaryThroughUserTurn > 0) target.put("_eta_summary_through_user", message.summaryThroughUserTurn)
@@ -73,6 +75,7 @@ internal object AgentConversationCodec {
         return AgentModelClient.ConversationMessage(
             messageId = message.optString("_eta_message_id"),
             role = message.optString("role"),
+            steering = message.optBoolean("_eta_steering"),
             contextSummary = message.optBoolean("_eta_context_summary"),
             compactedUserTurns = message.optInt("_eta_compacted_users"),
             summaryThroughUserTurn = message.optInt("_eta_summary_through_user"),
@@ -101,8 +104,9 @@ internal object AgentConversationCodec {
     fun userMessage(
         text: String,
         images: List<AgentModelClient.ModelImage>,
+        videos: List<AgentModelClient.VideoAttachment> = emptyList(),
     ): JSONObject {
-        if (images.isEmpty()) return userTextMessage(text)
+        if (images.isEmpty() && videos.isEmpty()) return userTextMessage(text)
 
         val content = JSONArray().put(
             JSONObject()
@@ -117,6 +121,23 @@ internal object AgentConversationCodec {
                 JSONObject()
                     .put("type", "image_url")
                     .put("image_url", JSONObject().put("url", image.reference))
+            )
+        }
+        // 视频块永远排在文本与图片之后：既有消息前缀一个字节都不变，提示缓存的断点不受影响。
+        videos.forEach { video ->
+            require(video.isProviderReference()) {
+                "模型视频尚未在 Agent Runtime 中物化"
+            }
+            content.put(
+                JSONObject()
+                    .put("type", "video_url")
+                    .put("video_url", JSONObject().put("url", video.reference))
+                    .put("mime_type", video.mimeType)
+                    .also { block ->
+                        video.durationMillis.takeIf { it > 0L }?.let { block.put("duration_ms", it) }
+                        video.width?.takeIf { it > 0 }?.let { block.put("width", it) }
+                        video.height?.takeIf { it > 0 }?.let { block.put("height", it) }
+                    }
             )
         }
         return JSONObject()
@@ -318,10 +339,16 @@ internal object AgentConversationCodec {
     private fun sanitizeContentArray(source: JSONArray): JSONArray {
         val target = JSONArray()
         var omittedImage = false
+        var omittedVideo = false
         for (index in 0 until source.length()) {
             val item = source.optJSONObject(index) ?: continue
             if (item.optString("type") in setOf("image_url", "input_image", "image") || item.has("source")) {
                 omittedImage = true
+                continue
+            }
+            // 视频本体同样不进持久会话：Base64 视频会让 transcript 直接撑爆，路径也已在摘要里。
+            if (item.optString("type") in setOf("video_url", "input_video", "video")) {
+                omittedVideo = true
                 continue
             }
             target.put(sanitizeContentObject(item))
@@ -329,12 +356,16 @@ internal object AgentConversationCodec {
         if (omittedImage) {
             target.put(JSONObject().put("type", "text").put("text", IMAGE_OMITTED_TEXT))
         }
+        if (omittedVideo) {
+            target.put(JSONObject().put("type", "text").put("text", VIDEO_OMITTED_TEXT))
+        }
         return target
     }
 
     private fun sanitizeContentObject(source: JSONObject): JSONObject =
         JSONObject(source.toString()).also { target ->
             target.remove("image_url")
+            target.remove("video_url")
             target.remove("source")
             if (target.has("text")) {
                 target.put("text", target.optString("text"))
