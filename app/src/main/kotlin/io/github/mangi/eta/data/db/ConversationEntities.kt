@@ -9,7 +9,10 @@ import io.github.mangi.eta.data.model.ReasoningEffort
 import kotlinx.serialization.Serializable
 
 @Serializable
-@Entity(tableName = "conversations")
+@Entity(
+    tableName = "conversations",
+    indices = [Index("project_id")],
+)
 internal data class ConversationEntity(
     @PrimaryKey val id: String,
     val title: String,
@@ -29,6 +32,8 @@ internal data class ConversationEntity(
     @ColumnInfo(name = "folder_id") val folderId: String? = null,
     /** 归档后不进入侧栏主列表，仍可搜索与恢复。 */
     @ColumnInfo(name = "is_archived", defaultValue = "0") val isArchived: Boolean = false,
+    /** 所属项目 ID；null 表示独立历史对话。 */
+    @ColumnInfo(name = "project_id") val projectId: String? = null,
 )
 
 internal data class ConversationMetadata(
@@ -45,6 +50,7 @@ internal data class ConversationMetadata(
     @ColumnInfo(name = "is_pinned") val isPinned: Boolean = false,
     @ColumnInfo(name = "folder_id") val folderId: String? = null,
     @ColumnInfo(name = "is_archived") val isArchived: Boolean = false,
+    @ColumnInfo(name = "project_id") val projectId: String? = null,
 )
 
 /** 会话侧栏只读取定长预览，不读取上下文、角色卡与修订正文。 */
@@ -63,6 +69,7 @@ internal data class ConversationIndexRow(
     @ColumnInfo(name = "is_pinned") val isPinned: Boolean = false,
     @ColumnInfo(name = "folder_id") val folderId: String? = null,
     @ColumnInfo(name = "is_archived") val isArchived: Boolean = false,
+    @ColumnInfo(name = "project_id") val projectId: String? = null,
 )
 
 internal data class ConversationIdentity(
@@ -73,6 +80,7 @@ internal data class ConversationIdentity(
     @ColumnInfo(name = "is_pinned") val isPinned: Boolean = false,
     @ColumnInfo(name = "folder_id") val folderId: String? = null,
     @ColumnInfo(name = "is_archived") val isArchived: Boolean = false,
+    @ColumnInfo(name = "project_id") val projectId: String? = null,
 )
 
 internal data class ConversationMessageContent(val id: String, val content: String)

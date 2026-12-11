@@ -1,6 +1,9 @@
 package io.github.mangi.eta.agent.model.provider
 
 import io.github.mangi.eta.agent.model.AgentConversationCodec
+import io.github.mangi.eta.agent.model.AgentMessage
+import io.github.mangi.eta.agent.model.AgentUserContentPart
+import io.github.mangi.eta.agent.model.provider.anthropic.AnthropicMessagesProvider
 import io.github.mangi.eta.agent.model.provider.gemini.GeminiInteractionsRequest
 import io.github.mangi.eta.agent.model.provider.gemini.VertexGenerateContentRequest
 import io.github.mangi.eta.agent.model.provider.openai.OpenAiChatCompletionsProvider
@@ -10,7 +13,6 @@ import io.github.mangi.eta.data.model.OpenAiEndpointMode
 import io.github.mangi.eta.data.model.ProviderAuthModes
 import io.github.mangi.eta.data.model.ProviderTypes
 import io.github.mangi.eta.data.model.ReasoningEffort
-import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -56,7 +58,10 @@ class VideoAttachmentRequestTest {
     )
 
     private fun userMessage(text: String, videos: List<AgentModelClient.VideoAttachment>) =
-        AgentConversationCodec.userMessage(text, emptyList(), videos)
+        AgentMessage.User(
+            listOf(AgentUserContentPart.Text(text)) +
+                videos.map { AgentUserContentPart.Video(it.reference, it.mimeType) },
+        )
 
     @Test
     fun videoAttachment_requiresMaterializedReference() {
@@ -73,30 +78,23 @@ class VideoAttachmentRequestTest {
     @Test
     fun userMessage_appendsVideoAfterTextAndKeepsTextFirst() {
         val message = userMessage("描述这个视频", listOf(video))
-        val content = message.getJSONArray("content")
-
-        assertEquals("user", message.optString("role"))
-        assertEquals(2, content.length())
-        assertEquals("text", content.getJSONObject(0).optString("type"))
-        assertEquals("描述这个视频", content.getJSONObject(0).optString("text"))
-        assertEquals("video_url", content.getJSONObject(1).optString("type"))
-        assertEquals(video.reference, content.getJSONObject(1).getJSONObject("video_url").optString("url"))
-        assertEquals("video/mp4", content.getJSONObject(1).optString("mime_type"))
-        assertEquals(12_000L, content.getJSONObject(1).optLong("duration_ms"))
+        assertEquals(
+            listOf(AgentUserContentPart.Text("描述这个视频"), AgentUserContentPart.Video(video.reference, video.mimeType)),
+            message.parts,
+        )
     }
 
     @Test
     fun userMessage_withoutVideosStaysPlainText() {
-        val message = AgentConversationCodec.userMessage("普通消息", emptyList())
-        assertEquals("普通消息", message.optString("content"))
+        val message = userMessage("普通消息", emptyList())
+        assertEquals("普通消息", message.plainText())
     }
 
     @Test
     fun responses_convertsInlineVideoToInputFile() {
         val body = ResponsesRequestBuilder.build(
             config(),
-            JSONArray().put(userMessage("看视频", listOf(video))),
-            JSONArray(),
+            listOf(userMessage("看视频", listOf(video))),
         )
         val content = body.getJSONArray("input")
             .getJSONObject(0)
@@ -104,7 +102,7 @@ class VideoAttachmentRequestTest {
         val part = content.getJSONObject(1)
 
         assertEquals("input_file", part.optString("type"))
-        assertEquals("video/mp4;base64,QUJD", part.optString("file_data"))
+        assertEquals("data:video/mp4;base64,QUJD", part.optString("file_data"))
         assertEquals("video.mp4", part.optString("filename"))
     }
 
@@ -113,8 +111,7 @@ class VideoAttachmentRequestTest {
         val remote = video.copy(reference = "https://example.test/a.mp4")
         val body = ResponsesRequestBuilder.build(
             config(),
-            JSONArray().put(userMessage("看视频", listOf(remote))),
-            JSONArray(),
+            listOf(userMessage("看视频", listOf(remote))),
         )
         val part = body.getJSONArray("input")
             .getJSONObject(0)
@@ -128,7 +125,7 @@ class VideoAttachmentRequestTest {
     @Test
     fun chatCompletions_projectsVideoUrlBlock() {
         val messages = OpenAiRequestMessages.forChatCompletions(
-            JSONArray().put(userMessage("看视频", listOf(video)))
+            listOf(userMessage("看视频", listOf(video)))
         )
         val content = messages.getJSONObject(0).getJSONArray("content")
         val part = content.getJSONObject(1)
@@ -143,7 +140,7 @@ class VideoAttachmentRequestTest {
     @Test
     fun chatCompletions_keepsTextBlockUntouched() {
         val messages = OpenAiRequestMessages.forChatCompletions(
-            JSONArray().put(userMessage("看视频", listOf(video)))
+            listOf(userMessage("看视频", listOf(video)))
         )
         val content = messages.getJSONObject(0).getJSONArray("content")
         assertEquals("看视频", content.getJSONObject(0).optString("text"))
@@ -153,8 +150,7 @@ class VideoAttachmentRequestTest {
     fun chatCompletions_bodyCarriesVideo() {
         val body = OpenAiChatCompletionsProvider.buildRequestJson(
             config(endpointMode = OpenAiEndpointMode.CHAT_COMPLETIONS),
-            JSONArray().put(userMessage("看视频", listOf(video))),
-            JSONArray(),
+            listOf(userMessage("看视频", listOf(video))),
         )
         val part = body.getJSONArray("messages")
             .getJSONObject(0)
@@ -167,8 +163,7 @@ class VideoAttachmentRequestTest {
     fun geminiInteractions_convertsVideoToVideoBlock() {
         val body = GeminiInteractionsRequest.build(
             config(providerType = ProviderTypes.GEMINI),
-            JSONArray().put(userMessage("看视频", listOf(video))),
-            JSONArray(),
+            listOf(userMessage("看视频", listOf(video))),
         )
         val input = body.getJSONArray("input")
         val lastUser = (0 until input.length())
@@ -185,8 +180,7 @@ class VideoAttachmentRequestTest {
     fun vertex_convertsInlineVideoToInlineData() {
         val body = VertexGenerateContentRequest.build(
             config(providerType = ProviderTypes.GEMINI),
-            JSONArray().put(userMessage("看视频", listOf(video))),
-            JSONArray(),
+            listOf(userMessage("看视频", listOf(video))),
         )
         val contents = body.getJSONArray("contents")
         val parts = contents.getJSONObject(contents.length() - 1).getJSONArray("parts")
@@ -202,8 +196,7 @@ class VideoAttachmentRequestTest {
         val remote = video.copy(reference = "gs://bucket/a.mp4")
         val body = VertexGenerateContentRequest.build(
             config(providerType = ProviderTypes.GEMINI),
-            JSONArray().put(userMessage("看视频", listOf(remote))),
-            JSONArray(),
+            listOf(userMessage("看视频", listOf(remote))),
         )
         val contents = body.getJSONArray("contents")
         val parts = contents.getJSONObject(contents.length() - 1).getJSONArray("parts")
@@ -219,8 +212,7 @@ class VideoAttachmentRequestTest {
             AnthropicMessagesProvider.complete(
                 ProviderRequest(
                     config = config(providerType = ProviderTypes.ANTHROPIC),
-                    messages = JSONArray().put(userMessage("看视频", listOf(video))),
-                    tools = JSONArray(),
+                    messages = listOf(userMessage("看视频", listOf(video))),
                     videos = listOf(video),
                 ),
                 runController = io.github.mangi.eta.agent.runtime.AgentRunController(),
@@ -258,7 +250,7 @@ class VideoAttachmentRequestTest {
 
     @Test
     fun providerRequest_videosDefaultsToEmpty() {
-        val request = ProviderRequest(config(), JSONArray(), JSONArray())
+        val request = ProviderRequest(config(), emptyList())
         assertTrue(request.videos.isEmpty())
         assertNull(request.toolResultImages["missing"])
     }

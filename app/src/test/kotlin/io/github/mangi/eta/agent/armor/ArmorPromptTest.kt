@@ -130,6 +130,6 @@ class ArmorPromptTest {
             armorContext = "ARMOR_MARKER",
             extraSystemContext = "",
         )
-        assertEquals(withoutArmor.length() + 1, withArmor.length())
+        assertEquals(withoutArmor.size + 1, withArmor.size)
     }
 }

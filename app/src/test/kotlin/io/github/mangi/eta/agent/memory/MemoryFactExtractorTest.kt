@@ -11,7 +11,8 @@ import io.github.mangi.eta.agent.runtime.AgentRunController
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.repository.MemoryFactCategory
 import kotlinx.coroutines.runBlocking
-import org.json.JSONObject
+import io.github.mangi.eta.agent.model.AgentMessage
+import io.github.mangi.eta.agent.model.provider.AssistantStopReason
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -41,12 +42,12 @@ class MemoryFactExtractorTest {
                     override val id = "fixture"
                     override val capabilities = ProviderCapabilities(
                         endpoint = EndpointKind.CHAT_COMPLETIONS,
-                        streamingText = true,
-                        streamingToolCalls = false,
-                        imageInput = false,
-                        toolResultImages = false,
-                        strictTools = false,
-                        parallelToolCalls = false,
+
+
+
+
+
+
                     )
                     override fun complete(
                         request: ProviderRequest,
@@ -64,7 +65,7 @@ class MemoryFactExtractorTest {
     }
 
     private fun textReply(text: String, finish: String = "stop") = ProviderResponse(
-        JSONObject().put("role", "assistant").put("content", text).put("finish_reason", finish),
+        AgentMessage.assistant(content = text, rawStopReason = finish, stopReason = AssistantStopReason.fromWireValue(finish)),
     )
 
     private fun categoriesOf(text: String): List<MemoryFactCategory> =
@@ -215,8 +216,8 @@ class MemoryFactExtractorTest {
         // 必须是 TRANSCRIPT_REFINE 或 TITLE_GENERATION：CHAT 会污染对话并触发破甲层。
         assertEquals(ProviderRequestPurpose.TITLE_GENERATION, request.purpose)
         assertFalse(request.purpose == ProviderRequestPurpose.CHAT)
-        assertEquals(0, request.effectiveTools.length())
-        assertEquals(MemoryFactExtractor.SYSTEM_PROMPT, request.messages.getJSONObject(0).getString("content"))
+        assertEquals(0, request.effectiveTools.size)
+        assertEquals(MemoryFactExtractor.SYSTEM_PROMPT, (request.messages.first() as AgentMessage.System).content)
     }
 
     @Test

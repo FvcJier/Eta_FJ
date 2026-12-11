@@ -1,5 +1,11 @@
 package io.github.mangi.eta.ui.screens.settings
 
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.Mic
+import top.yukonga.miuix.kmp.icon.symbol.Microphone
+import top.yukonga.miuix.kmp.icon.symbol.SoundWave
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -13,11 +19,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -117,23 +118,22 @@ internal fun WakeWordSettingsScreen(onBack: () -> Unit) {
                     title = stringResource(R.string.v41_wake_enabled_title),
                     summary = stringResource(R.string.v41_wake_enabled_summary),
                     key = Prefs.Keys.WAKE_WORD_ENABLED,
-                    icon = Icons.Rounded.GraphicEq,
                 )
                 BasicComponent(
                     title = stringResource(R.string.v41_wake_status_title),
                     summary = statusText(status.phase, status.problem, status.detail, enabled),
-                    startAction = { SettingsIcon(Icons.Rounded.RecordVoiceOver) },
+                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Microphone)) },
                 )
                 if (enabled && !permissionGranted) {
                     ArrowPreference(
                         title = stringResource(R.string.v41_wake_grant_permission),
                         summary = stringResource(R.string.v41_wake_error_permission),
-                        startAction = { SettingsIcon(Icons.Rounded.Mic) },
+                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Mic)) },
                         onClick = { permissionLauncher.launch(Manifest.permission.RECORD_AUDIO) },
                     )
                     ArrowPreference(
                         title = stringResource(R.string.v41_wake_open_app_settings),
-                        startAction = { SettingsIcon(Icons.Rounded.Info) },
+                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Info)) },
                         onClick = openAppSettings,
                     )
                 }
@@ -143,7 +143,7 @@ internal fun WakeWordSettingsScreen(onBack: () -> Unit) {
                         summary = status.detail.ifBlank {
                             stringResource(R.string.v41_wake_status_asr_missing_summary)
                         },
-                        startAction = { SettingsIcon(Icons.Rounded.Info) },
+                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Info)) },
                     )
                 }
             }

@@ -1,17 +1,18 @@
 package io.github.mangi.eta.ui.screens.settings
 
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.GlobalVpn
+import top.yukonga.miuix.kmp.icon.symbol.GridView
+import top.yukonga.miuix.kmp.icon.symbol.Lock
+import top.yukonga.miuix.kmp.icon.symbol.Schedule
+import top.yukonga.miuix.kmp.icon.symbol.Unlock
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.LockOpen
-import androidx.compose.material.icons.rounded.Public
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -76,7 +77,6 @@ internal fun SecuritySettingsScreen(onBack: () -> Unit) {
                     title = stringResource(R.string.v41_security_lock_enabled_title),
                     summary = stringResource(R.string.v41_security_lock_enabled_summary),
                     key = Prefs.Keys.APP_LOCK_ENABLED,
-                    icon = Icons.Rounded.Lock,
                 )
                 GlassDropdownPreference(
                     title = stringResource(R.string.v41_security_lock_grace_title),
@@ -89,7 +89,7 @@ internal fun SecuritySettingsScreen(onBack: () -> Unit) {
                     ),
                     selectedIndex = graceIndex,
                     backdrop = currentGlassOverlayBackdrop(),
-                    startAction = { SettingsIcon(Icons.Rounded.Schedule) },
+                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Schedule)) },
                     onSelectedIndexChange = { index ->
                         graceIndex = index
                         prefs?.edit()
@@ -109,7 +109,7 @@ internal fun SecuritySettingsScreen(onBack: () -> Unit) {
                     },
                     startAction = {
                         SettingsIcon(
-                            icon = if (locked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+                            icon = if (locked) rememberSymbolVector(MiuixIcons.Symbol.Lock) else rememberSymbolVector(MiuixIcons.Symbol.Unlock),
                             enabled = Prefs.isEnabled(Prefs.Keys.APP_LOCK_ENABLED),
                         )
                     },
@@ -123,7 +123,7 @@ internal fun SecuritySettingsScreen(onBack: () -> Unit) {
                 }
                 ArrowPreference(
                     title = stringResource(R.string.v41_security_lock_now),
-                    startAction = { SettingsIcon(Icons.Rounded.Lock) },
+                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Lock)) },
                     onClick = {
                         AppLockController.lockNow()
                         locked = true
@@ -143,12 +143,11 @@ internal fun SecuritySettingsScreen(onBack: () -> Unit) {
                     title = stringResource(R.string.v41_security_egress_enabled_title),
                     summary = stringResource(R.string.v41_security_egress_enabled_summary),
                     key = Prefs.Keys.EGRESS_CONFIRM_ENABLED,
-                    icon = Icons.Rounded.Public,
                 )
                 BasicComponent(
                     title = stringResource(R.string.v41_security_egress_preset_title),
                     summary = stringResource(R.string.v41_security_egress_preset_summary, presetCount),
-                    startAction = { SettingsIcon(Icons.Rounded.Public) },
+                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.GlobalVpn)) },
                 )
                 Column(
                     modifier = Modifier.padding(12.dp),
@@ -227,17 +226,17 @@ internal fun SecuritySettingsScreen(onBack: () -> Unit) {
                 BasicComponent(
                     title = stringResource(R.string.v41_security_entry_shortcuts_title),
                     summary = stringResource(R.string.v41_security_entry_shortcuts_summary),
-                    startAction = { SettingsIcon(Icons.Rounded.Widgets) },
+                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.GridView)) },
                 )
                 BasicComponent(
                     title = stringResource(R.string.v41_security_entry_tile_title),
                     summary = stringResource(R.string.v41_security_entry_tile_summary),
-                    startAction = { SettingsIcon(Icons.Rounded.Widgets) },
+                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.GridView)) },
                 )
                 BasicComponent(
                     title = stringResource(R.string.v41_security_entry_widget_title),
                     summary = stringResource(R.string.v41_security_entry_widget_summary),
-                    startAction = { SettingsIcon(Icons.Rounded.Widgets) },
+                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.GridView)) },
                 )
             }
         }

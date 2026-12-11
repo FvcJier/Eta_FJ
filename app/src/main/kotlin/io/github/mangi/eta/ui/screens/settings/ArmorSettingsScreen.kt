@@ -1,15 +1,16 @@
 package io.github.mangi.eta.ui.screens.settings
 
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.PrivacySecurity
+import top.yukonga.miuix.kmp.icon.symbol.SystemUpdate
+import top.yukonga.miuix.kmp.icon.symbol.Tune
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -74,7 +75,6 @@ internal fun ArmorSettingsScreen(onBack: () -> Unit) {
                     title = stringResource(R.string.armor_enabled),
                     summary = stringResource(R.string.armor_enabled_summary),
                     key = Prefs.Keys.AGENT_ARMOR_ENABLED,
-                    icon = Icons.Rounded.Security,
                 )
                 SwitchPref(
                     context = context,
@@ -82,14 +82,13 @@ internal fun ArmorSettingsScreen(onBack: () -> Unit) {
                     title = stringResource(R.string.armor_retry_enabled),
                     summary = stringResource(R.string.armor_retry_enabled_summary),
                     key = Prefs.Keys.AGENT_ARMOR_RETRY_ENABLED,
-                    icon = Icons.Rounded.SystemUpdate,
                 )
                 GlassDropdownPreference(
                     title = stringResource(R.string.armor_retry_max_title),
                     items = listOf(stringResource(R.string.armor_retry_chip_off), "1", "2", "3"),
                     selectedIndex = retryCount,
                     backdrop = currentGlassOverlayBackdrop(),
-                    startAction = { SettingsIcon(Icons.Rounded.Tune) },
+                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Tune)) },
                     onSelectedIndexChange = { count ->
                         retryCount = count
                         prefs?.edit()?.putInt(Prefs.Keys.AGENT_ARMOR_RETRY_MAX, count)?.apply()

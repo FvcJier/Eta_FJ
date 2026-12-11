@@ -1,5 +1,10 @@
 package io.github.mangi.eta.ui.screens.settings
 
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Folder
+import top.yukonga.miuix.kmp.icon.symbol.Tags
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,9 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.Label
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,8 +47,6 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Add
-import top.yukonga.miuix.kmp.icon.glass.Delete
 
 /**
  * 会话组织设置页：文件夹增删改排序与标签管理。
@@ -88,7 +88,7 @@ internal fun ConversationOrganizeScreen(onBack: () -> Unit) {
         onBack = onBack,
         actions = {
             TopBarActionButton(
-                icon = MiuixIcons.Glass.Add,
+                icon = MiuixIcons.Symbol.Add,
                 contentDescription = stringResource(R.string.v41_organize_folder_add),
                 onClick = { folderDraft = FolderDraft() },
             )
@@ -272,7 +272,7 @@ internal fun ConversationOrganizeScreen(onBack: () -> Unit) {
                 if (organization.folders.isEmpty()) {
                     ListEmptyState(
                         title = stringResource(R.string.v41_organize_folders_empty),
-                        icon = Icons.Rounded.Folder,
+                        icon = MiuixIcons.Symbol.Folder,
                     )
                 } else {
                     organization.folders.forEachIndexed { index, folder ->
@@ -313,7 +313,7 @@ internal fun ConversationOrganizeScreen(onBack: () -> Unit) {
                                         },
                                     )
                                     TopBarActionButton(
-                                        icon = MiuixIcons.Glass.Delete,
+                                        icon = MiuixIcons.Symbol.Delete,
                                         contentDescription = stringResource(R.string.action_delete),
                                         onClick = {
                                             retainedFolderDelete = folder
@@ -332,7 +332,7 @@ internal fun ConversationOrganizeScreen(onBack: () -> Unit) {
             SettingsGroupCard {
                 BasicComponent(
                     title = stringResource(R.string.v41_organize_folder_add),
-                    startAction = { SettingsIcon(Icons.Rounded.Folder) },
+                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Folder)) },
                     onClick = { folderDraft = FolderDraft() },
                 )
             }
@@ -347,7 +347,7 @@ internal fun ConversationOrganizeScreen(onBack: () -> Unit) {
                 if (organization.tags.isEmpty()) {
                     ListEmptyState(
                         title = stringResource(R.string.v41_organize_tags_empty),
-                        icon = Icons.Rounded.Label,
+                        icon = MiuixIcons.Symbol.Tags,
                     )
                 } else {
                     organization.tags.forEach { tag ->
@@ -359,7 +359,7 @@ internal fun ConversationOrganizeScreen(onBack: () -> Unit) {
                             },
                             endActions = {
                                 TopBarActionButton(
-                                    icon = MiuixIcons.Glass.Delete,
+                                    icon = MiuixIcons.Symbol.Delete,
                                     contentDescription = stringResource(R.string.action_delete),
                                     onClick = {
                                         retainedTagDelete = tag
@@ -377,7 +377,7 @@ internal fun ConversationOrganizeScreen(onBack: () -> Unit) {
             SettingsGroupCard {
                 BasicComponent(
                     title = stringResource(R.string.v41_organize_tag_add),
-                    startAction = { SettingsIcon(Icons.Rounded.Label) },
+                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Tags)) },
                     onClick = { tagDraft = TagDraft() },
                 )
             }

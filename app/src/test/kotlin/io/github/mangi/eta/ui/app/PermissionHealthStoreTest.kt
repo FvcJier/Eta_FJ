@@ -35,6 +35,6 @@ class PermissionHealthStoreTest {
         val disabled = buildPermissionHealthState(context).items.single { it.id == "accessibility" }
 
         assertEquals(PermissionStatusUi.Missing, disabled.status)
-        assertEquals("", disabled.summary)
+        assertEquals(context.getString(R.string.permission_accessibility_summary), disabled.summary)
     }
 }

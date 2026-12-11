@@ -1,6 +1,6 @@
 package io.github.mangi.eta.agent.memory
 
-import io.github.mangi.eta.agent.model.AgentConversationCodec
+import io.github.mangi.eta.agent.model.AgentMessage
 import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.model.provider.AgentProviderClient
 import io.github.mangi.eta.agent.model.provider.AssistantBlockKind
@@ -97,16 +97,13 @@ internal class MemoryFactExtractor(
         snippet: String,
     ): String? = coroutineScope {
         val controller = AgentRunController()
-        val messages = JSONArray()
-            .put(JSONObject().put("role", "system").put("content", SYSTEM_PROMPT))
-            .put(AgentConversationCodec.userTextMessage(snippet))
+        val messages = listOf(AgentMessage.system(SYSTEM_PROMPT), AgentMessage.userText(snippet))
         // Provider 请求阻塞在 HTTP 流读取上；等待方被取消或超时时由这里中止底层连接。
         val work = async(Dispatchers.IO) {
             val response = providerFor(config).complete(
                 ProviderRequest(
                     config = config,
                     messages = messages,
-                    tools = JSONArray(),
                     purpose = ProviderRequestPurpose.TITLE_GENERATION,
                 ),
                 controller,
@@ -118,7 +115,7 @@ internal class MemoryFactExtractor(
                 }
             }
             if (response.stopReason != AssistantStopReason.END_TURN) return@async null
-            response.assistantMessage.optString("content")
+            response.assistantMessage.textContent
         }
         try {
             work.await()

@@ -1,5 +1,8 @@
 package io.github.mangi.eta.ui.components.chat
 
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -11,8 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -82,7 +83,7 @@ private fun ReplyImageTile(link: ReplyImageLink, active: Boolean, single: Boolea
             Image(image, description, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else if (failed && active) {
             Box(Modifier.size(48.dp).clickable(role = Role.Button) { retry++ }, contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Refresh, stringResource(R.string.pixiv_retry_image), Modifier.size(24.dp))
+                Icon(rememberSymbolVector(MiuixIcons.Symbol.Refresh), stringResource(R.string.pixiv_retry_image), Modifier.size(24.dp))
             }
         }
     }

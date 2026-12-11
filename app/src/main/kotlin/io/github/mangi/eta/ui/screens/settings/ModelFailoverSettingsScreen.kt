@@ -1,5 +1,10 @@
 package io.github.mangi.eta.ui.screens.settings
 
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.SwapSmallWindows
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -7,10 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Cached
-import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -119,7 +120,6 @@ internal fun ModelFailoverSettingsScreen(onBack: () -> Unit) {
                     title = stringResource(R.string.v41_model_enabled),
                     summary = stringResource(R.string.v41_model_enabled_summary),
                     key = Prefs.Keys.AGENT_FAILOVER_ENABLED,
-                    icon = Icons.Rounded.SwapHoriz,
                 )
             }
         }
@@ -133,7 +133,6 @@ internal fun ModelFailoverSettingsScreen(onBack: () -> Unit) {
                     title = stringResource(R.string.v41_model_prompt_cache_key_enabled),
                     summary = stringResource(R.string.v41_model_prompt_cache_key_enabled_summary),
                     key = Prefs.Keys.AGENT_PROMPT_CACHE_KEY_ENABLED,
-                    icon = Icons.Rounded.Cached,
                 )
             }
         }
@@ -185,7 +184,7 @@ internal fun ModelFailoverSettingsScreen(onBack: () -> Unit) {
                 }
                 ArrowPreference(
                     title = stringResource(R.string.v41_model_chain_add),
-                    startAction = { SettingsIcon(Icons.Rounded.Add) },
+                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Add)) },
                     onClick = { showPicker = true },
                 )
             }

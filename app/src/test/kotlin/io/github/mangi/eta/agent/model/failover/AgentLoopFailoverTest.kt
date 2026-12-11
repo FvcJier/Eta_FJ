@@ -1,6 +1,6 @@
 package io.github.mangi.eta.agent.model.failover
 
-import io.github.mangi.eta.agent.model.AgentConversationCodec
+import io.github.mangi.eta.agent.model.AgentMessage
 import io.github.mangi.eta.agent.model.AgentLoop
 import io.github.mangi.eta.agent.model.format.AgentTraceFormatter
 import io.github.mangi.eta.agent.model.provider.AgentModelClient
@@ -17,8 +17,6 @@ import io.github.mangi.eta.agent.model.provider.ProviderResponse
 import io.github.mangi.eta.agent.runtime.AgentRunController
 import io.github.mangi.eta.agent.runtime.AgentTokenUsage
 import io.github.mangi.eta.agent.runtime.ipc.AgentEvent
-import org.json.JSONArray
-import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -38,7 +36,7 @@ class AgentLoopFailoverTest {
         val seenModels = mutableListOf<String>()
         val provider = object : AgentProviderClient {
             override val id = "fixture"
-            override val capabilities = ProviderCapabilities(EndpointKind.CHAT_COMPLETIONS, true, true, true, false, false, false)
+            override val capabilities = ProviderCapabilities(EndpointKind.CHAT_COMPLETIONS)
             override fun complete(
                 request: ProviderRequest,
                 runController: AgentRunController,
@@ -55,12 +53,12 @@ class AgentLoopFailoverTest {
                 return response("备用模型完成")
             }
         }
-        val messages = JSONArray().put(AgentConversationCodec.userTextMessage("开始"))
+        val messages = mutableListOf<AgentMessage>(AgentMessage.userText("开始"))
 
         val result = AgentLoop(
             config = config("primary-model", "https://a.invalid"),
             messages = messages,
-            tools = JSONArray(),
+            tools = emptyList(),
             provider = provider,
             toolExecutor = AgentModelClient.ToolExecutor { error("不应执行工具") },
             runController = AgentRunController(),
@@ -88,11 +86,9 @@ class AgentLoopFailoverTest {
         // 失败轮次的半截内容不得进入历史。
         assertFalse(messages.toString().contains("半截回答"))
         // 历史里只有一条 assistant 消息，且来自转移后的备用模型。
-        val assistantMessages = (0 until messages.length())
-            .mapNotNull { messages.optJSONObject(it) }
-            .filter { it.optString("role") == "assistant" }
+        val assistantMessages = messages.filterIsInstance<AgentMessage.Assistant>()
         assertEquals(1, assistantMessages.size)
-        assertEquals("备用模型完成", assistantMessages.single().optString("content"))
+        assertEquals("备用模型完成", assistantMessages.single().textContent)
     }
 
     @Test
@@ -101,7 +97,7 @@ class AgentLoopFailoverTest {
         val seenModels = mutableListOf<String>()
         val provider = object : AgentProviderClient {
             override val id = "fixture"
-            override val capabilities = ProviderCapabilities(EndpointKind.CHAT_COMPLETIONS, true, true, true, false, false, false)
+            override val capabilities = ProviderCapabilities(EndpointKind.CHAT_COMPLETIONS)
             override fun complete(
                 request: ProviderRequest,
                 runController: AgentRunController,
@@ -118,8 +114,8 @@ class AgentLoopFailoverTest {
 
         val result = AgentLoop(
             config = config("primary-model", "https://a.invalid"),
-            messages = JSONArray().put(AgentConversationCodec.userTextMessage("开始")),
-            tools = JSONArray(),
+            messages = mutableListOf<AgentMessage>(AgentMessage.userText("开始")),
+            tools = emptyList(),
             provider = provider,
             toolExecutor = AgentModelClient.ToolExecutor { error("不应执行工具") },
             runController = AgentRunController(),
@@ -144,7 +140,7 @@ class AgentLoopFailoverTest {
         var calls = 0
         val provider = object : AgentProviderClient {
             override val id = "fixture"
-            override val capabilities = ProviderCapabilities(EndpointKind.CHAT_COMPLETIONS, true, true, true, false, false, false)
+            override val capabilities = ProviderCapabilities(EndpointKind.CHAT_COMPLETIONS)
             override fun complete(
                 request: ProviderRequest,
                 runController: AgentRunController,
@@ -158,8 +154,8 @@ class AgentLoopFailoverTest {
         val failure = assertThrows(AgentModelFailure::class.java) {
             AgentLoop(
                 config = config("primary-model", "https://a.invalid"),
-                messages = JSONArray().put(AgentConversationCodec.userTextMessage("开始")),
-                tools = JSONArray(),
+                messages = mutableListOf<AgentMessage>(AgentMessage.userText("开始")),
+                tools = emptyList(),
                 provider = provider,
                 toolExecutor = AgentModelClient.ToolExecutor { error("不应执行工具") },
                 runController = AgentRunController(),
@@ -184,7 +180,7 @@ class AgentLoopFailoverTest {
         var calls = 0
         val provider = object : AgentProviderClient {
             override val id = "fixture"
-            override val capabilities = ProviderCapabilities(EndpointKind.CHAT_COMPLETIONS, true, true, true, false, false, false)
+            override val capabilities = ProviderCapabilities(EndpointKind.CHAT_COMPLETIONS)
             override fun complete(
                 request: ProviderRequest,
                 runController: AgentRunController,
@@ -199,8 +195,8 @@ class AgentLoopFailoverTest {
         assertThrows(AgentModelFailure::class.java) {
             AgentLoop(
                 config = config("primary-model", "https://a.invalid"),
-                messages = JSONArray().put(AgentConversationCodec.userTextMessage("开始")),
-                tools = JSONArray(),
+                messages = mutableListOf<AgentMessage>(AgentMessage.userText("开始")),
+                tools = emptyList(),
                 provider = provider,
                 toolExecutor = AgentModelClient.ToolExecutor { error("不应执行工具") },
                 runController = AgentRunController(),
@@ -222,7 +218,7 @@ class AgentLoopFailoverTest {
         var calls = 0
         val provider = object : AgentProviderClient {
             override val id = "fixture"
-            override val capabilities = ProviderCapabilities(EndpointKind.CHAT_COMPLETIONS, true, true, true, false, false, false)
+            override val capabilities = ProviderCapabilities(EndpointKind.CHAT_COMPLETIONS)
             override fun complete(
                 request: ProviderRequest,
                 runController: AgentRunController,
@@ -236,8 +232,8 @@ class AgentLoopFailoverTest {
         val failure = assertThrows(AgentModelFailure::class.java) {
             AgentLoop(
                 config = config("primary-model", "https://a.invalid"),
-                messages = JSONArray().put(AgentConversationCodec.userTextMessage("开始")),
-                tools = JSONArray(),
+                messages = mutableListOf<AgentMessage>(AgentMessage.userText("开始")),
+                tools = emptyList(),
                 provider = provider,
                 toolExecutor = AgentModelClient.ToolExecutor { error("不应执行工具") },
                 runController = AgentRunController(),
@@ -260,7 +256,7 @@ class AgentLoopFailoverTest {
     fun withoutBackupChainBehaviourIsUnchanged() {
         val provider = object : AgentProviderClient {
             override val id = "fixture"
-            override val capabilities = ProviderCapabilities(EndpointKind.CHAT_COMPLETIONS, true, true, true, false, false, false)
+            override val capabilities = ProviderCapabilities(EndpointKind.CHAT_COMPLETIONS)
             override fun complete(
                 request: ProviderRequest,
                 runController: AgentRunController,
@@ -272,8 +268,8 @@ class AgentLoopFailoverTest {
         }
         val result = AgentLoop(
             config = config("primary-model", "https://a.invalid"),
-            messages = JSONArray().put(AgentConversationCodec.userTextMessage("开始")),
-            tools = JSONArray(),
+            messages = mutableListOf<AgentMessage>(AgentMessage.userText("开始")),
+            tools = emptyList(),
             provider = provider,
             toolExecutor = AgentModelClient.ToolExecutor { error("不应执行工具") },
             runController = AgentRunController(),
@@ -288,7 +284,7 @@ class AgentLoopFailoverTest {
         val sessionIds = mutableListOf<String>()
         val provider = object : AgentProviderClient {
             override val id = "fixture"
-            override val capabilities = ProviderCapabilities(EndpointKind.CHAT_COMPLETIONS, true, true, true, false, false, false)
+            override val capabilities = ProviderCapabilities(EndpointKind.CHAT_COMPLETIONS)
             override fun complete(
                 request: ProviderRequest,
                 runController: AgentRunController,
@@ -301,8 +297,8 @@ class AgentLoopFailoverTest {
         }
         AgentLoop(
             config = config("primary-model", "https://a.invalid"),
-            messages = JSONArray().put(AgentConversationCodec.userTextMessage("开始")),
-            tools = JSONArray(),
+            messages = mutableListOf<AgentMessage>(AgentMessage.userText("开始")),
+            tools = emptyList(),
             provider = provider,
             toolExecutor = AgentModelClient.ToolExecutor { error("不应执行工具") },
             runController = AgentRunController(),
@@ -322,7 +318,7 @@ class AgentLoopFailoverTest {
     }
 
     private fun response(text: String) = ProviderResponse(
-        JSONObject().put("role", "assistant").put("content", text).put("finish_reason", "stop"),
+        AgentMessage.assistant(content = text, rawStopReason = "stop"),
     )
 
     private fun config(model: String, baseUrl: String) = AgentModelClient.ModelConfig(

@@ -22,7 +22,14 @@ import org.robolectric.annotation.Config
 @Config(sdk = [36])
 class EtaDatabaseMigrationTest {
     @Test
-    fun migration6To23PreservesDataAndMovesCompleteConversationContext() {
+    fun migrationFromPublicSchemaPreservesDataAndMovesCompleteConversationContext() =
+        verifyLegacyMigration(localFjVersion32 = false)
+
+    @Test
+    fun migrationFromLocalFjVersion32AddsProjectsAndPreservesLocalData() =
+        verifyLegacyMigration(localFjVersion32 = true)
+
+    private fun verifyLegacyMigration(localFjVersion32: Boolean) {
         val context = RuntimeEnvironment.getApplication() as Context
         val databaseName = "migration-${UUID.randomUUID()}.db"
         createVersion6Database(context, databaseName)
@@ -38,39 +45,70 @@ class EtaDatabaseMigrationTest {
             )
         }
 
+        val legacyMigrations = arrayOf(
+            EtaDatabase.MIGRATION_6_7,
+            EtaDatabase.MIGRATION_7_8,
+            EtaDatabase.MIGRATION_8_9,
+            EtaDatabase.MIGRATION_9_10,
+            EtaDatabase.MIGRATION_10_11,
+            EtaDatabase.MIGRATION_11_12,
+            EtaDatabase.MIGRATION_12_13,
+            EtaDatabase.MIGRATION_13_14,
+            EtaDatabase.MIGRATION_14_15,
+            EtaDatabase.MIGRATION_15_16,
+            migration16To17WithMcpData,
+            EtaDatabase.MIGRATION_17_18,
+            EtaDatabase.MIGRATION_18_19,
+            EtaDatabase.MIGRATION_19_20,
+            EtaDatabase.MIGRATION_20_21,
+            EtaDatabase.MIGRATION_21_22,
+            EtaDatabase.MIGRATION_22_23,
+            EtaDatabase.MIGRATION_23_24,
+            EtaDatabase.MIGRATION_24_25,
+            EtaDatabase.MIGRATION_25_26,
+            EtaDatabase.MIGRATION_26_27,
+            EtaDatabase.MIGRATION_27_28,
+            EtaDatabase.MIGRATION_28_29,
+            EtaDatabase.MIGRATION_29_30,
+            EtaDatabase.MIGRATION_30_31,
+        )
+        if (localFjVersion32) {
+            val configuration = SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name(databaseName)
+                .callback(object : SupportSQLiteOpenHelper.Callback(32) {
+                    override fun onCreate(db: SupportSQLiteDatabase) = error("Expected a version 6 database")
+                    override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) {
+                        legacyMigrations.forEach { it.migrate(db) }
+                        // The local build allocated 32 to the FJ tables and columns. It had no projects table yet.
+                        EtaDatabase.MIGRATION_36_37.migrate(db)
+                        db.execSQL("INSERT INTO conversation_folders VALUES ('folder-1', 'FJ', 0, 1)")
+                        db.execSQL("UPDATE conversations SET folder_id = 'folder-1' WHERE id = 'conv-1'")
+                    }
+                })
+                .build()
+            FrameworkSQLiteOpenHelperFactory().create(configuration).use { it.writableDatabase }
+        }
         val database = Room.databaseBuilder(context, EtaDatabase::class.java, databaseName)
             .addMigrations(
-                EtaDatabase.MIGRATION_6_7,
-                EtaDatabase.MIGRATION_7_8,
-                EtaDatabase.MIGRATION_8_9,
-                EtaDatabase.MIGRATION_9_10,
-                EtaDatabase.MIGRATION_10_11,
-                EtaDatabase.MIGRATION_11_12,
-                EtaDatabase.MIGRATION_12_13,
-                EtaDatabase.MIGRATION_13_14,
-                EtaDatabase.MIGRATION_14_15,
-                EtaDatabase.MIGRATION_15_16,
-                migration16To17WithMcpData,
-                EtaDatabase.MIGRATION_17_18,
-                EtaDatabase.MIGRATION_18_19,
-                EtaDatabase.MIGRATION_19_20,
-                EtaDatabase.MIGRATION_20_21,
-                EtaDatabase.MIGRATION_21_22,
-                EtaDatabase.MIGRATION_22_23,
-                EtaDatabase.MIGRATION_23_24,
-                EtaDatabase.MIGRATION_24_25,
-                EtaDatabase.MIGRATION_25_26,
-                EtaDatabase.MIGRATION_26_27,
-                EtaDatabase.MIGRATION_27_28,
-                EtaDatabase.MIGRATION_28_29,
-                EtaDatabase.MIGRATION_29_30,
-                EtaDatabase.MIGRATION_30_31,
+                *legacyMigrations,
                 EtaDatabase.MIGRATION_31_32,
+                EtaDatabase.MIGRATION_32_33,
+                EtaDatabase.MIGRATION_33_34,
+                EtaDatabase.MIGRATION_34_35,
+                EtaDatabase.MIGRATION_35_36,
+                EtaDatabase.MIGRATION_36_37,
             )
             .build()
         try {
             val result = runBlocking(Dispatchers.IO) {
                 database.runtimeRunDao().runtimeResults().single()
+            }
+            val upgraded = database.openHelper.readableDatabase
+            assertEquals(37, upgraded.version)
+            assertEquals(0, runBlocking(Dispatchers.IO) { database.projectDao().projects().size })
+            upgraded.query("SELECT folder_id FROM conversations WHERE id = 'conv-1'").use { row ->
+                check(row.moveToFirst())
+                assertEquals(if (localFjVersion32) "folder-1" else null, row.getString(0))
             }
             assertEquals("", result.contextSnapshotJson)
             assertEquals("chat", result.operation)
@@ -128,9 +166,33 @@ class EtaDatabaseMigrationTest {
             assertEquals("off", conversations.first { it.id == "conv-1" }.reasoningEffort)
             assertEquals(null, conversations.first { it.id == "conv-1" }.modelId)
             assertEquals(false, conversations.first { it.id == "conv-1" }.isPinned)
+            assertEquals(null, conversations.first { it.id == "conv-1" }.projectId)
+
+            // 验证 v32 项目表与删除项目后仅解绑会话（保留历史对话）。
+            runBlocking(Dispatchers.IO) {
+                database.projectDao().upsert(
+                    ProjectEntity(
+                        id = "proj-1",
+                        name = "Eta 研发",
+                        instructions = "遵循仓库规范",
+                        workingDirKind = "workspace",
+                        workingDirPath = "eta",
+                        createdAt = 10L,
+                        updatedAt = 20L,
+                    ),
+                )
+                database.conversationDao().updateConversationProjects(listOf("conv-1"), "proj-1")
+                assertEquals("proj-1", database.conversationDao().conversationProjectId("conv-1"))
+                database.projectDao().deleteAndDetach("proj-1")
+                assertEquals(null, database.projectDao().projectById("proj-1"))
+                assertEquals(null, database.conversationDao().conversationProjectId("conv-1"))
+                assertEquals("conv-1", database.conversationDao().conversation("conv-1")?.id)
+            }
             assertEquals("default", conversations.first { it.id == "conv-enabled" }.reasoningEffort)
             assertEquals(null, runBlocking(Dispatchers.IO) { database.conversationDao().state() })
             assertEquals(listOf("built-in", "manual"), provider.models.map { it.modelId })
+            assertEquals(listOf<Int?>(null, null), provider.models.map { it.maxOutputTokens })
+            assertEquals(listOf<String?>(null, null), provider.models.map { it.reasoningField })
             assertEquals(false, provider.hostedWebSearchEnabled)
             assertEquals(ProviderAuthModes.API_KEY, provider.authMode)
             assertEquals("fixture-existing-api-key", provider.apiKey)
@@ -157,6 +219,75 @@ class EtaDatabaseMigrationTest {
                 assertEquals(
                     0,
                     database.mcpServerDao().textChunks("mcp_servers", "mcp-oversized", "tools", 10, 0).size,
+                )
+            }
+
+            // 验证 v36 subagent_sessions 超大文本分块持久化，以及会话删除时触发器联动清理会话与分块。
+            val hugeSubagentTranscript = "[{\"role\":\"user\",\"content\":\"${"t".repeat(36_000)}\"}]"
+            val hugeSubagentSteps = "[{\"id\":\"s1\",\"kind\":\"tool\",\"detail\":\"${"s".repeat(28_000)}\"}]"
+            runBlocking(Dispatchers.IO) {
+                database.conversationDao().insertConversationRow(
+                    ConversationEntity(
+                        id = "conv-subagent-test",
+                        title = "子智能体测试",
+                        thinkingEnabled = false,
+                        createdAt = 100L,
+                        updatedAt = 100L,
+                    ),
+                )
+                val subagentRowId = "conv:conv-subagent-test::sub_1"
+                database.subagentSessionDao().upsert(
+                    SubagentSessionEntity(
+                        id = subagentRowId,
+                        sessionScopeKey = "conv:conv-subagent-test",
+                        conversationId = "conv-subagent-test",
+                        subagentId = "sub_1",
+                        parentToolCallId = "call_sub_1",
+                        description = "扫描日志",
+                        prompt = "检查最近崩溃栈",
+                        readonlyMode = true,
+                        forkedContext = false,
+                        modelId = "model-fast",
+                        modelDisplayName = "Fast Model",
+                        status = "completed",
+                        stopReason = "completed",
+                        transcriptJson = hugeSubagentTranscript,
+                        stepsJson = hugeSubagentSteps,
+                        outputText = "完整汇报正文".repeat(3_500),
+                        errorText = null,
+                        usageJson = "{\"inputTokens\":1200}",
+                        totalToolSteps = 5,
+                        hasSensitiveReads = false,
+                        createdAt = 101L,
+                        updatedAt = 102L,
+                    ),
+                )
+                val restoredSession = database.subagentSessionDao()
+                    .findSession("conv:conv-subagent-test", "sub_1")!!
+                assertEquals(hugeSubagentTranscript, restoredSession.transcriptJson)
+                assertEquals(hugeSubagentSteps, restoredSession.stepsJson)
+                assertEquals(5, restoredSession.totalToolSteps)
+                val digests = database.subagentSessionDao().listDigests("conv:conv-subagent-test", 10)
+                assertEquals(listOf("sub_1"), digests.map { it.subagentId })
+
+                database.openHelper.writableDatabase.execSQL(
+                    "DELETE FROM conversations WHERE id = 'conv-subagent-test'",
+                )
+                assertEquals(
+                    null,
+                    database.subagentSessionDao().findSession("conv:conv-subagent-test", "sub_1"),
+                )
+                assertEquals(
+                    0,
+                    database.subagentSessionDao()
+                        .textChunks("subagent_sessions", subagentRowId, "transcript_json", 10, 0)
+                        .size,
+                )
+                assertEquals(
+                    0,
+                    database.subagentSessionDao()
+                        .textChunks("subagent_sessions", subagentRowId, "steps_json", 10, 0)
+                        .size,
                 )
             }
             assertEquals(null, provider.models.first().contextWindowOverride)

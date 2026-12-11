@@ -1,16 +1,17 @@
 package io.github.mangi.eta.ui.screens.settings
 
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Tune
+import top.yukonga.miuix.kmp.icon.symbol.Wallet
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Paid
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -90,7 +91,7 @@ internal fun UsageSettingsScreen(onBack: () -> Unit) {
         onBack = onBack,
         actions = {
             TopBarActionButton(
-                icon = Icons.Rounded.Refresh,
+                icon = MiuixIcons.Symbol.Refresh,
                 contentDescription = stringResource(R.string.usage_action_refresh),
                 onClick = { reloadToken += 1 },
             )
@@ -168,7 +169,7 @@ internal fun UsageSettingsScreen(onBack: () -> Unit) {
                 )
                 ArrowPreference(
                     title = stringResource(R.string.usage_action_clear),
-                    startAction = { SettingsIcon(Icons.Rounded.Delete) },
+                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Delete)) },
                     onClick = { showClearConfirm = true },
                 )
             }
@@ -197,7 +198,7 @@ internal fun UsageSettingsScreen(onBack: () -> Unit) {
                         ),
                         selectedIndex = BudgetPeriod.entries.indexOf(period),
                         backdrop = currentGlassOverlayBackdrop(),
-                        startAction = { SettingsIcon(Icons.Rounded.Tune) },
+                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Tune)) },
                         onSelectedIndexChange = { index ->
                             BudgetPeriod.entries.getOrNull(index)?.let { next ->
                                 period = next
@@ -213,7 +214,7 @@ internal fun UsageSettingsScreen(onBack: () -> Unit) {
                         ),
                         selectedIndex = BudgetAction.entries.indexOf(action),
                         backdrop = currentGlassOverlayBackdrop(),
-                        startAction = { SettingsIcon(Icons.Rounded.Paid) },
+                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Wallet)) },
                         onSelectedIndexChange = { index ->
                             BudgetAction.entries.getOrNull(index)?.let { next ->
                                 action = next
@@ -246,7 +247,7 @@ internal fun UsageSettingsScreen(onBack: () -> Unit) {
                     ListEmptyState(
                         title = stringResource(R.string.usage_empty_title),
                         summary = stringResource(R.string.usage_empty_summary),
-                        icon = Icons.Rounded.Paid,
+                        icon = MiuixIcons.Symbol.Wallet,
                     )
                 } else {
                     rows.forEach { row -> UsageModelRow(row) }
@@ -262,14 +263,14 @@ internal fun UsageSettingsScreen(onBack: () -> Unit) {
                     ListEmptyState(
                         title = stringResource(R.string.usage_empty_title),
                         summary = stringResource(R.string.usage_prices_summary),
-                        icon = Icons.Rounded.Paid,
+                        icon = MiuixIcons.Symbol.Wallet,
                     )
                 } else {
                     targets.forEach { target ->
                         ArrowPreference(
                             title = stringResource(R.string.usage_price_edit_title, target.providerId, target.modelId),
                             summary = target.summary,
-                            startAction = { SettingsIcon(Icons.Rounded.Paid) },
+                            startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Wallet)) },
                             onClick = { editingPrice = target.toDraft() },
                         )
                     }
@@ -288,7 +289,7 @@ private fun UsageSummaryRow(title: String, summary: UsageSummary?) {
     BasicComponent(
         title = title,
         summary = stringResource(R.string.usage_summary_row_summary, tokens, requests.toString()),
-        startAction = { SettingsIcon(Icons.Rounded.Paid) },
+        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Wallet)) },
         endActions = {
             Text(
                 text = cost,

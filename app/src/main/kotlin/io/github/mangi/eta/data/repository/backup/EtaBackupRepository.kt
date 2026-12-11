@@ -12,6 +12,7 @@ import io.github.mangi.eta.data.db.ConversationTagLinkEntity
 import io.github.mangi.eta.data.db.EtaDatabase
 import io.github.mangi.eta.data.db.MemoryFactEntity
 import io.github.mangi.eta.data.db.ModelPriceEntity
+import io.github.mangi.eta.data.db.ProjectEntity
 import io.github.mangi.eta.data.db.ProviderEntity
 import io.github.mangi.eta.data.db.ProviderModelEntity
 import io.github.mangi.eta.data.db.ProviderWithModelsSeed
@@ -70,6 +71,7 @@ internal data class EtaBackupDocument(
     val conversationFolders: List<ConversationFolderEntity> = emptyList(),
     val conversationTags: List<ConversationTagEntity> = emptyList(),
     val conversationTagLinks: List<ConversationTagLinkEntity> = emptyList(),
+    val projects: List<ProjectEntity> = emptyList(),
 ) {
     companion object {
         const val FORMAT = "eta-backup"
@@ -94,6 +96,7 @@ internal data class EtaBackupSummary(
     val messageCount: Int,
     val memoryBytes: Int,
     val characterCount: Int = 0,
+    val projectCount: Int = 0,
 )
 
 internal class EtaBackupException(message: String, cause: Throwable? = null) :
@@ -169,6 +172,7 @@ internal object EtaBackupRepository {
             } else {
                 emptyList()
             }
+            val projects = if (withConversations) database.projectDao().projects() else emptyList()
             val memory = if (withMemory) AgentMemoryRepository.snapshot().content else ""
             writer.value("format", String.serializer(), EtaBackupDocument.FORMAT)
             writer.value("schemaVersion", Int.serializer(), EtaBackupDocument.SCHEMA_VERSION)
@@ -192,6 +196,7 @@ internal object EtaBackupRepository {
                 if (withConversations) dao.state() else null,
             )
             writer.value("memoryMd", String.serializer(), memory)
+            writer.value("projects", ListSerializer(ProjectEntity.serializer()), projects)
             val boundAvatars = linkedMapOf<String, String?>()
             var conversationCount = 0
             var messageCount = 0
@@ -304,7 +309,7 @@ internal object EtaBackupRepository {
                 )
             }
             EtaBackupSummary(providers.size, providers.sumOf { it.models.size }, conversationCount,
-                messageCount, memory.toByteArray(Charsets.UTF_8).size, roleplay?.characters?.size ?: 0)
+                messageCount, memory.toByteArray(Charsets.UTF_8).size, roleplay?.characters?.size ?: 0, projects.size)
         }
     }
 
@@ -387,10 +392,16 @@ internal object EtaBackupRepository {
                                 dao.deleteContextCheckpoints()
                                 dao.deleteConversations()
                                 dao.deleteState()
+                                val projectDao = database.projectDao()
+                                phase = "restore_projects"
+                                projectDao.deleteAll()
+                                if (document.projects.isNotEmpty()) projectDao.insertAll(document.projects)
+                                val projectIds = document.projects.mapTo(hashSetOf()) { it.id }
                                 phase = "restore_conversations"
                                 staged.conversations { row ->
                                     cancellation.ensureActive()
-                                    dao.insertConversations(listOf(CharacterBackupTransfer.remapConversation(row, avatarPaths)))
+                                    val normalized = if (row.projectId != null && row.projectId !in projectIds) row.copy(projectId = null) else row
+                                    dao.insertConversations(listOf(CharacterBackupTransfer.remapConversation(normalized, avatarPaths)))
                                 }
                                 phase = "restore_messages"
                                 staged.messages {

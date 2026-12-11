@@ -6,8 +6,6 @@ import io.github.mangi.eta.agent.model.provider.AgentModelClient.ConversationMes
 import io.github.mangi.eta.ui.model.AgentChatMessageUi
 import io.github.mangi.eta.ui.model.AgentChatUiState
 import io.github.mangi.eta.ui.model.AgentMessageUi
-import org.json.JSONArray
-import org.json.JSONObject
 import io.github.mangi.eta.ui.model.UserMessageUi
 
 /** 以用户轮次为边界同步裁剪展示消息与模型上下文。 */
@@ -148,10 +146,7 @@ internal object AgentConversationRevisionReducer {
             if (ids.none(removedIds::contains)) return@mapNotNull entry
 
             if (entry.toolCallsJson.isNotBlank()) {
-                runCatching { JSONArray(entry.toolCallsJson) }.getOrNull()?.let { calls ->
-                    AgentConversationCodec.parseToolCalls(JSONObject().put("tool_calls", calls))
-                        .mapTo(toolIds) { it.id }
-                }
+                AgentConversationCodec.parseToolCallsJson(entry.toolCallsJson).mapTo(toolIds) { it.id }
             }
             val remaining = ids.filterNot(removedIds::contains)
             if (remaining.isEmpty()) return@mapNotNull null

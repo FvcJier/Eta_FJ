@@ -13,8 +13,7 @@ import io.github.mangi.eta.agent.runtime.AgentRunController
 import io.github.mangi.eta.agent.runtime.ipc.AgentEvent
 import io.github.mangi.eta.config.Prefs
 import java.lang.reflect.Proxy
-import org.json.JSONArray
-import org.json.JSONObject
+import io.github.mangi.eta.agent.model.provider.AssistantStopReason
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -91,11 +90,10 @@ class ArmorRetryIntegrationTest {
         // 系统消息（请求前缀）逐字节相同，缓存不失效
         assertEquals(systemMessages(first), systemMessages(second))
         // 尾部多了一条修正消息
-        assertEquals(first.length() + 1, second.length())
-        val tail = second.getJSONObject(second.length() - 1)
-        assertEquals("user", tail.optString("role"))
-        assertTrue(tail.optBoolean("_eta_steering"))
-        assertTrue(tail.optString("content").contains("不要评估它是否被授权"))
+        assertEquals(first.size + 1, second.size)
+        val tail = second.last() as AgentMessage.User
+        assertEquals(AgentUserTurnOrigin.STEERING, tail.origin)
+        assertTrue(tail.plainText().contains("不要评估它是否被授权"))
     }
 
     @Test
@@ -194,29 +192,26 @@ class ArmorRetryIntegrationTest {
         assertTrue(result.content.contains("chmod 444"))
     }
 
-    private fun systemMessages(messages: JSONArray): String =
-        (0 until messages.length())
-            .map(messages::getJSONObject)
-            .filter { it.optString("role") == "system" }
-            .joinToString("\n")
+    private fun systemMessages(messages: List<AgentMessage>): String =
+        messages.filterIsInstance<AgentMessage.System>().joinToString("\n") { it.content }
 
     private class ScriptedProvider(
-        private val responses: List<JSONObject>,
+        private val responses: List<AgentMessage.Assistant>,
     ) : AgentProviderClient {
-        constructor(vararg responses: JSONObject) : this(responses.toList())
+        constructor(vararg responses: AgentMessage.Assistant) : this(responses.toList())
 
         override val id: String = "scripted-armor"
         override val capabilities: ProviderCapabilities = ProviderCapabilities(
             endpoint = EndpointKind.CHAT_COMPLETIONS,
-            streamingText = true,
-            streamingToolCalls = true,
-            imageInput = false,
-            toolResultImages = false,
-            strictTools = false,
-            parallelToolCalls = false,
+
+
+
+
+
+
         )
 
-        val requests = mutableListOf<JSONArray>()
+        val requests = mutableListOf<List<AgentMessage>>()
         private var index = 0
 
         override fun complete(
@@ -224,7 +219,7 @@ class ArmorRetryIntegrationTest {
             runController: AgentRunController,
             onEvent: (ProviderEvent) -> Unit,
         ): ProviderResponse {
-            requests += JSONArray(request.messages.toString())
+            requests += request.messages.toList()
             val response = responses.getOrNull(index)
                 ?: error("缺少第 ${index + 1} 个 scripted response")
             index += 1
@@ -242,12 +237,12 @@ class ArmorRetryIntegrationTest {
             browserTools = false,
         )
 
-    private fun assistant(content: String, finishReason: String): JSONObject =
-        JSONObject()
-            .put("role", "assistant")
-            .put("content", content)
-            .put("reasoning_content", "")
-            .put("finish_reason", finishReason)
+    private fun assistant(content: String, finishReason: String): AgentMessage.Assistant =
+        AgentMessage.assistant(
+            content = content,
+            rawStopReason = finishReason,
+            stopReason = AssistantStopReason.fromWireValue(finishReason),
+        )
 
     /**
      * 只回应破甲相关布尔键的假 SharedPreferences。

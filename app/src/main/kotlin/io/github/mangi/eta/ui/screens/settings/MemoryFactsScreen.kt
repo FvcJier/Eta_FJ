@@ -1,5 +1,11 @@
 package io.github.mangi.eta.ui.screens.settings
 
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.AuthenticityCheck
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.MemoryFunction
+import top.yukonga.miuix.kmp.icon.symbol.Search
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,11 +19,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.FactCheck
-import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,8 +57,6 @@ import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Add
-import top.yukonga.miuix.kmp.icon.glass.Delete
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -126,7 +125,7 @@ internal fun MemoryFactsScreen(onBack: () -> Unit) {
         onBack = onBack,
         actions = {
             TopBarActionButton(
-                icon = MiuixIcons.Glass.Add,
+                icon = MiuixIcons.Symbol.Add,
                 contentDescription = stringResource(R.string.v41_memory_add),
                 onClick = {
                     editorError = null
@@ -297,7 +296,6 @@ internal fun MemoryFactsScreen(onBack: () -> Unit) {
                     title = stringResource(R.string.v41_memory_extract_enabled),
                     summary = stringResource(R.string.v41_memory_extract_enabled_summary),
                     key = Prefs.Keys.AGENT_MEMORY_EXTRACT_ENABLED,
-                    icon = Icons.Rounded.FactCheck,
                 )
                 SwitchPref(
                     context = context,
@@ -305,14 +303,13 @@ internal fun MemoryFactsScreen(onBack: () -> Unit) {
                     title = stringResource(R.string.v41_memory_require_confirm),
                     summary = stringResource(R.string.v41_memory_require_confirm_summary),
                     key = Prefs.Keys.AGENT_MEMORY_REQUIRE_CONFIRM,
-                    icon = Icons.Rounded.Memory,
                 )
                 GlassDropdownPreference(
                     title = stringResource(R.string.v41_memory_max_inject),
                     items = maxInjectOptions.map { it.toString() },
                     selectedIndex = maxInjectIndex,
                     backdrop = currentGlassOverlayBackdrop(),
-                    startAction = { SettingsIcon(Icons.Rounded.Memory) },
+                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.MemoryFunction)) },
                     onSelectedIndexChange = { index ->
                         val value = maxInjectOptions.getOrElse(index) { 12 }
                         maxInject = value
@@ -344,7 +341,7 @@ internal fun MemoryFactsScreen(onBack: () -> Unit) {
                     ListEmptyState(
                         title = stringResource(R.string.v41_memory_pending_empty_title),
                         summary = stringResource(R.string.v41_memory_pending_empty_summary),
-                        icon = Icons.Rounded.FactCheck,
+                        icon = MiuixIcons.Symbol.AuthenticityCheck,
                     )
                 } else {
                     pending.forEach { fact ->
@@ -391,7 +388,7 @@ internal fun MemoryFactsScreen(onBack: () -> Unit) {
                         ListEmptyState(
                             title = stringResource(R.string.v41_memory_search_empty_title),
                             summary = stringResource(R.string.v41_memory_search_empty_summary),
-                            icon = Icons.Rounded.Search,
+                            icon = MiuixIcons.Symbol.Search,
                         )
                     } else {
                         results.forEach { fact ->
@@ -403,7 +400,7 @@ internal fun MemoryFactsScreen(onBack: () -> Unit) {
                                 },
                                 trailing = {
                                     TopBarActionButton(
-                                        icon = MiuixIcons.Glass.Delete,
+                                        icon = MiuixIcons.Symbol.Delete,
                                         contentDescription = stringResource(R.string.action_delete),
                                         onClick = {
                                             deleteTarget = fact
@@ -432,7 +429,7 @@ internal fun MemoryFactsScreen(onBack: () -> Unit) {
                                 },
                                 trailing = {
                                     TopBarActionButton(
-                                        icon = MiuixIcons.Glass.Delete,
+                                        icon = MiuixIcons.Symbol.Delete,
                                         contentDescription = stringResource(R.string.action_delete),
                                         onClick = {
                                             deleteTarget = fact
@@ -452,7 +449,7 @@ internal fun MemoryFactsScreen(onBack: () -> Unit) {
                         ListEmptyState(
                             title = stringResource(R.string.v41_memory_stored_empty_title),
                             summary = stringResource(R.string.v41_memory_stored_empty_summary),
-                            icon = Icons.Rounded.Memory,
+                            icon = MiuixIcons.Symbol.MemoryFunction,
                         )
                     }
                 }
@@ -463,7 +460,7 @@ internal fun MemoryFactsScreen(onBack: () -> Unit) {
             SettingsGroupCard {
                 BasicComponent(
                     title = stringResource(R.string.v41_memory_purge),
-                    startAction = { SettingsIcon(Icons.Rounded.Delete) },
+                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Delete)) },
                     onClick = {
                         scope.launch {
                             val removed = withContext(Dispatchers.IO) {

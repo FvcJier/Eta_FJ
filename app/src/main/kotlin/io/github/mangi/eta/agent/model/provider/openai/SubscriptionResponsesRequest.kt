@@ -43,8 +43,13 @@ internal object SubscriptionResponsesRequest {
         for (index in 0 until input.length()) {
             val content = input.optJSONObject(index)?.opt("content") as? JSONArray ?: continue
             for (part in content.length() - 1 downTo 0) {
-                val type = content.optJSONObject(part)?.optString("type").orEmpty()
-                if (type == "input_video" || type == "video_url") content.remove(part)
+                val block = content.optJSONObject(part) ?: continue
+                val type = block.optString("type")
+                if (type == "input_video" || type == "video_url" ||
+                    (type == "input_file" && block.optString("file_data").startsWith("data:video/", ignoreCase = true))
+                ) {
+                    content.remove(part)
+                }
             }
         }
     }

@@ -1,11 +1,12 @@
 package io.github.mangi.eta.ui.screens.settings
 
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Document
+import top.yukonga.miuix.kmp.icon.symbol.Video
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -45,7 +46,6 @@ internal fun AttachmentSettingsScreen(onBack: () -> Unit) {
                     title = stringResource(R.string.attachment_video_enabled),
                     summary = stringResource(R.string.attachment_video_enabled_summary),
                     key = Prefs.Keys.AGENT_VIDEO_INPUT_ENABLED,
-                    icon = Icons.Rounded.Videocam,
                 )
                 SwitchPref(
                     context = context,
@@ -53,7 +53,6 @@ internal fun AttachmentSettingsScreen(onBack: () -> Unit) {
                     title = stringResource(R.string.attachment_parser_enabled),
                     summary = stringResource(R.string.attachment_parser_enabled_summary),
                     key = Prefs.Keys.AGENT_ATTACHMENT_PARSER_ENABLED,
-                    icon = Icons.Rounded.Description,
                 )
             }
         }
