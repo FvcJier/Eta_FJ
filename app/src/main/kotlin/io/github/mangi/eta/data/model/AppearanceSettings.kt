@@ -24,6 +24,10 @@ data class AppearanceSettings(
     val swipeDismissEnabled: Boolean = true,
     val predictiveBackEnabled: Boolean = true,
     val densityScale: Float = DEFAULT_APPEARANCE_DENSITY_SCALE,
+    val chatWallpaperStyle: ChatWallpaperStyle = ChatWallpaperStyle.NONE,
+    val chatWallpaperFile: String = "",
+    val chatWallpaperBlur: Int = 0,
+    val chatCardOpacity: Int = 90,
 )
 
 @Serializable
@@ -72,5 +76,18 @@ enum class AppearanceAccentColor(val persistedValue: String) {
     companion object {
         fun fromPersistedValue(value: String?): AppearanceAccentColor =
             entries.firstOrNull { it.persistedValue == value } ?: SYSTEM
+    }
+}
+
+internal const val MAX_CHAT_WALLPAPER_BLUR = 28
+internal const val MIN_CHAT_CARD_OPACITY = 55
+
+@Serializable
+enum class ChatWallpaperStyle {
+    NONE, SOLID, SKY, SAGE, CUSTOM;
+
+    companion object {
+        fun fromPersistedValue(value: String?): ChatWallpaperStyle =
+            entries.firstOrNull { it.name == value } ?: NONE
     }
 }

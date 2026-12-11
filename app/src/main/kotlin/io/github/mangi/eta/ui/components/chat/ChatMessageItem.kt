@@ -601,7 +601,8 @@ private fun UserMessageBubble(
                                 color = if (assistantOverlay) {
                                     overlayBubbleColor
                                 } else {
-                                    MiuixTheme.colorScheme.surfaceContainerHigh
+                                    val color = MiuixTheme.colorScheme.surfaceContainerHigh
+                                    LocalChatCardOpacity.current?.let { color.copy(alpha = it) } ?: color
                                 },
                                 shape = bubbleShape,
                             )
@@ -1093,9 +1094,22 @@ private fun AgentMessageBlock(
         }
     }
 
+    val wallpaperOpacity = LocalChatCardOpacity.current.takeUnless { assistantOverlay }
+    val wallpaperSurface = MiuixTheme.colorScheme.surfaceContainer
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .then(
+                if (wallpaperOpacity != null) {
+                    Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                        .background(
+                            wallpaperSurface.copy(alpha = wallpaperOpacity),
+                            RoundedCornerShape(18.dp),
+                        )
+                } else {
+                    Modifier
+                },
+            )
             .padding(
                 start = if (assistantOverlay) 16.dp else 20.dp,
                 end = if (assistantOverlay) 16.dp else 20.dp,

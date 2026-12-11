@@ -17,6 +17,9 @@ import io.github.mangi.eta.data.model.AppearanceSettings
 import io.github.mangi.eta.data.model.AppearanceThemeMode
 import io.github.mangi.eta.data.model.AssistantOverlaySettings
 import io.github.mangi.eta.data.model.ConversationTitleSettings
+import io.github.mangi.eta.data.model.ChatWallpaperStyle
+import io.github.mangi.eta.data.model.MAX_CHAT_WALLPAPER_BLUR
+import io.github.mangi.eta.data.model.MIN_CHAT_CARD_OPACITY
 import io.github.mangi.eta.data.model.DEFAULT_APPEARANCE_DENSITY_SCALE
 import io.github.mangi.eta.data.model.ImageGenSettings
 import io.github.mangi.eta.data.model.SpeechSettings
@@ -177,6 +180,10 @@ internal object SettingsDataStore {
         booleanPreferencesKey("appearance_swipe_dismiss_enabled")
     private val APPEARANCE_PREDICTIVE_BACK_ENABLED =
         booleanPreferencesKey("appearance_predictive_back_enabled")
+    private val CHAT_WALLPAPER_STYLE = stringPreferencesKey("chat_wallpaper_style")
+    private val CHAT_WALLPAPER_FILE = stringPreferencesKey("chat_wallpaper_file")
+    private val CHAT_WALLPAPER_BLUR = intPreferencesKey("chat_wallpaper_blur")
+    private val CHAT_CARD_OPACITY = intPreferencesKey("chat_card_opacity")
     private val APPEARANCE_DENSITY_SCALE =
         floatPreferencesKey("appearance_density_scale")
     private const val SELECTED_MODEL_BY_PROVIDER_PREFIX = "selected_model_id_by_provider."
@@ -360,6 +367,10 @@ internal object SettingsDataStore {
         memoryEnabled = this[MEMORY_ENABLED] ?: true,
         appearance = AppearanceSettings(
             themeMode = AppearanceThemeMode.fromPersistedValue(this[APPEARANCE_THEME_MODE]),
+            chatWallpaperStyle = ChatWallpaperStyle.fromPersistedValue(this[CHAT_WALLPAPER_STYLE]),
+            chatWallpaperFile = this[CHAT_WALLPAPER_FILE].orEmpty(),
+            chatWallpaperBlur = (this[CHAT_WALLPAPER_BLUR] ?: 0).coerceIn(0, MAX_CHAT_WALLPAPER_BLUR),
+            chatCardOpacity = (this[CHAT_CARD_OPACITY] ?: 90).coerceIn(MIN_CHAT_CARD_OPACITY, 100),
             monetEnabled = this[APPEARANCE_MONET_ENABLED] ?: false,
             paletteStyle = AppearancePaletteStyle.fromPersistedValue(this[APPEARANCE_PALETTE_STYLE]),
             accentColor = AppearanceAccentColor.fromPersistedValue(this[APPEARANCE_ACCENT_COLOR]),
@@ -375,6 +386,10 @@ internal object SettingsDataStore {
 
     private fun MutablePreferences.putAppearance(settings: AppearanceSettings) {
         this[APPEARANCE_THEME_MODE] = settings.themeMode.persistedValue
+        this[CHAT_WALLPAPER_STYLE] = settings.chatWallpaperStyle.name
+        this[CHAT_WALLPAPER_FILE] = settings.chatWallpaperFile
+        this[CHAT_WALLPAPER_BLUR] = settings.chatWallpaperBlur.coerceIn(0, MAX_CHAT_WALLPAPER_BLUR)
+        this[CHAT_CARD_OPACITY] = settings.chatCardOpacity.coerceIn(MIN_CHAT_CARD_OPACITY, 100)
         this[APPEARANCE_MONET_ENABLED] = settings.monetEnabled
         this[APPEARANCE_PALETTE_STYLE] = settings.paletteStyle.persistedValue
         this[APPEARANCE_ACCENT_COLOR] = settings.accentColor.persistedValue

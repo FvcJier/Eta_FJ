@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_wallpaper_title">聊天桌布</string>
+    <string name="chat_wallpaper_background">背景</string>
+    <string name="chat_wallpaper_disabled">關閉</string>
+    <string name="chat_wallpaper_solid">純色</string>
+    <string name="chat_wallpaper_sky">晨空</string>
+    <string name="chat_wallpaper_sage">青苔</string>
+    <string name="chat_wallpaper_custom">自選圖片</string>
+    <string name="chat_wallpaper_change_image">更換圖片</string>
+    <string name="chat_wallpaper_blur">模糊度 · %1$d</string>
+    <string name="chat_wallpaper_opacity">訊息卡片不透明度 · %1$d%%</string>
+    <string name="chat_wallpaper_import_failed">無法使用這張圖片</string>
+</resources>

@@ -316,6 +316,10 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
             }
         }
 
+        item(key = "appearance_chat_wallpaper") {
+            ChatWallpaperSettings(appearance = appearance, update = ::update)
+        }
+
         item(key = "appearance_navigation") {
             SmallTitle(text = stringResource(R.string.appearance_group_navigation))
             Card(
